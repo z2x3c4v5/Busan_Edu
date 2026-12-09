@@ -19,4 +19,5 @@ const PHOTOS = {
   nakgopsae: {src: "images/photos/nakgopsae.jpg", ko: "낙곱새 · 낙지전골", author: "대경라이프", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Nakji-jeongol_1.jpg"},
   seafest: {src: "images/photos/seafest.jpg", ko: "부산바다축제", author: "Busan Metropolitan City", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Busan_Sea_Festival.jpg"},
   marinecity: {src: "images/photos/marinecity.jpg", ko: "해운대 마린시티 야경", author: "Jeena Paradies", license: "CC BY 2.0", page: "https://commons.wikimedia.org/wiki/File:Marine_City_Night_2022_01.jpg"},
+  blueline: {src: "images/photos/blueline.jpg", ko: "해운대 블루라인파크 스카이캡슐", author: "VN.NguyenDucDuy", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Sky_Capsule_train_at_Haeundae_Blueline_Park%2C_Busan.jpg"},
 };

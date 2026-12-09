@@ -22,3 +22,4 @@
 | `images/photos/nakgopsae.jpg` | 낙곱새 · 낙지전골 | 대경라이프 | CC BY-SA 4.0 | [Nakji-jeongol 1.jpg](https://commons.wikimedia.org/wiki/File:Nakji-jeongol_1.jpg) |
 | `images/photos/seafest.jpg` | 부산바다축제 | Busan Metropolitan City | CC BY-SA 4.0 | [Busan Sea Festival.jpg](https://commons.wikimedia.org/wiki/File:Busan_Sea_Festival.jpg) |
 | `images/photos/marinecity.jpg` | 해운대 마린시티 야경 | Jeena Paradies | CC BY 2.0 | [Marine City Night 2022 01.jpg](https://commons.wikimedia.org/wiki/File:Marine_City_Night_2022_01.jpg) |
+| `images/photos/blueline.jpg` | 해운대 블루라인파크 스카이캡슐 | VN.NguyenDucDuy | CC BY-SA 4.0 | [Sky Capsule train at Haeundae Blueline Park, Busan.jpg](https://commons.wikimedia.org/wiki/File:Sky_Capsule_train_at_Haeundae_Blueline_Park%2C_Busan.jpg) |
