@@ -102,6 +102,7 @@ function viewHome(){
       <small>${T.blurb}</small></span>
     </button>`;
   }).join("")}</section>
+  <div class="dice-row in" style="--d:3"><button class="dice-btn" data-act="spin" id="spinBtn"><span class="dice">🎲</span><span><b>랜덤으로 할래요!</b><small>뭐가 나올지 몰라요</small></span></button></div>
   <p class="fineprint in">🎤 목소리는 말한 내용을 알아듣는 데만 쓰이고 저장되지 않아요.${todayCount() ? ` · 오늘 이 기기에서 <b>${todayCount()}명</b>이 도전했어요!` : ""}</p>
   ${envNotice()}`;
 }
@@ -352,6 +353,72 @@ function confetti(){
   setTimeout(() => box.remove(), 3500);
 }
 
+/* ---------- 랜덤 주제 룰렛 ---------- */
+let spinning = false, tickAC = null;
+function tick(freq = 880, dur = .05, vol = .08){
+  try {
+    tickAC = tickAC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = tickAC.createOscillator(), g = tickAC.createGain(), t = tickAC.currentTime;
+    o.type = "triangle"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(tickAC.destination); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+function fanfare(){ [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tick(f, .22, .12), i * 110)); }
+function burst(el){
+  if (reduceMotion) return;
+  const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const box = document.createElement("div"); box.className = "burst";
+  const colors = ["#e1252f", "#f4c430", "#2f6fd1", "#6a4bb0", "#1f8a4c", "#d9532b"];
+  const emo = ["🎉", "✨", "⭐", "🎊", "💥"];
+  for (let i = 0; i < 46; i++){
+    const p = document.createElement("i"), a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+    if (i % 5 === 0){ p.textContent = emo[i / 5 % emo.length]; p.className = "e"; } else p.style.background = colors[i % colors.length];
+    p.style.cssText += `;left:${cx}px;top:${cy}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--r:${Math.random() * 720 - 360}deg;--t:${.8 + Math.random() * .6}s`;
+    box.appendChild(p);
+  }
+  const ring = document.createElement("b"); ring.className = "ring"; ring.style.cssText = `left:${cx}px;top:${cy}px`; box.appendChild(ring);
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1700);
+}
+function spinTopic(btn){
+  if (spinning) return;
+  const cards = [...app.querySelectorAll(".tcard")]; if (!cards.length) return;
+  spinning = true; btn.disabled = true; stopSpeak();
+  const win = Math.floor(Math.random() * cards.length), key = cards[win].dataset.v;
+  const finish = () => {
+    cards.forEach(c => c.classList.remove("hot"));
+    cards[win].classList.add("winner");
+    const rr = cards[win].getBoundingClientRect();
+    if (rr.top < 0 || rr.bottom > innerHeight) cards[win].scrollIntoView({block: "center", behavior: reduceMotion ? "auto" : "smooth"});
+    app.querySelector(".topics").classList.add("decided");
+    fanfare(); burst(cards[win]); confetti();
+    const T = TOPICS[key];
+    btn.innerHTML = `<span class="dice">🎉</span><span><b>${T.label} 당첨!</b><small>잠시 후 시작해요</small></span>`;
+    btn.classList.add("won");
+    setTimeout(() => {
+      spinning = false;
+      if (S.view !== "home") return;
+      S.topic = key; S.level = null; S.picked = []; S.results = {}; S.focus = null; go("level");
+    }, reduceMotion ? 600 : 1800);
+  };
+  if (reduceMotion){ finish(); return; }
+  btn.classList.add("rolling");
+  // 점점 느려지면서 카드 사이를 돌다가 당첨 카드에 멈춰요
+  const steps = cards.length * 3 + win + 1;
+  let i = 0;
+  const hop = () => {
+    cards.forEach(c => c.classList.remove("hot"));
+    cards[i % cards.length].classList.add("hot");
+    tick(660 + (i % cards.length) * 120);
+    i++;
+    if (i >= steps){ btn.classList.remove("rolling"); setTimeout(finish, 250); return; }
+    const k = i / steps;
+    setTimeout(hop, 70 + 380 * k * k * k);
+  };
+  hop();
+}
+
 function toast(msg){
   const t = document.createElement("div");
   t.className = "toast"; t.textContent = msg;
@@ -457,7 +524,8 @@ document.addEventListener("click", e => {
     speak(t.dataset.text, t, S.slow);
     const item = t.closest(".pitem"); if (item){ setFocus(item.dataset.id); refreshPick(); }
   }
-  else if (act === "topic"){ S.topic = v; S.level = null; S.picked = []; S.results = {}; S.focus = null; go("level"); }
+  else if (act === "spin"){ spinTopic(t); }
+  else if (act === "topic"){ if (spinning) return;  S.topic = v; S.level = null; S.picked = []; S.results = {}; S.focus = null; go("level"); }
   else if (act === "level"){ S.level = v; S.picked = []; S.results = {}; S.focus = null; go("pick"); }
   else if (act === "go"){ go(v); }
   else if (act === "pick"){
