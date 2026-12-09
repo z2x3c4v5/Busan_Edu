@@ -4,9 +4,9 @@
 
 | 파일 | 내용 | 작가 | 라이선스 | 원본 |
 |---|---|---|---|---|
-| `images/photos/haeundae.jpg` | 해운대해수욕장 | StephNurnberg | CC BY 2.0 | [Haeundae Beach in Busan.jpg](https://commons.wikimedia.org/wiki/File:Haeundae_Beach_in_Busan.jpg) |
-| `images/photos/gwangalli.jpg` | 광안리해수욕장 · 광안대교 | lumoplank | CC0 | [Gwangan Bridge and Gwangalli Beach - Gwangalli2721.jpg](https://commons.wikimedia.org/wiki/File:Gwangan_Bridge_and_Gwangalli_Beach_-_Gwangalli2721.jpg) |
-| `images/photos/gamcheon.jpg` | 감천문화마을 | Bernard Gagnon | CC0 | [Gamcheon Culture Village.jpg](https://commons.wikimedia.org/wiki/File:Gamcheon_Culture_Village.jpg) |
+| `images/photos/haeundae.jpg` | 해운대해수욕장 | Masterhatch | CC BY-SA 4.0 | [Haeundae District and Beach.jpg](https://commons.wikimedia.org/wiki/File:Haeundae_District_and_Beach.jpg) |
+| `images/photos/gwangalli.jpg` | 광안대교 야경 | Jeena Paradies | Public domain | [Gwangan Bridge seen Marine City at Night 02.jpg](https://commons.wikimedia.org/wiki/File:Gwangan_Bridge_seen_Marine_City_at_Night_02.jpg) |
+| `images/photos/gamcheon.jpg` | 감천문화마을 | S h y numis | CC BY 4.0 | [Gamcheon Culture Village March 30 2024 5.jpg](https://commons.wikimedia.org/wiki/File:Gamcheon_Culture_Village_March_30_2024_5.jpg) |
 | `images/photos/jagalchi.jpg` | 자갈치시장 | Bernard Gagnon | CC0 | [Jagalchi Market 02.jpg](https://commons.wikimedia.org/wiki/File:Jagalchi_Market_02.jpg) |
 | `images/photos/taejongdae.jpg` | 태종대 | 최광모 (Choe Kwangmo) | CC0 | [20180514태종대.jpg](https://commons.wikimedia.org/wiki/File:20180514%ED%83%9C%EC%A2%85%EB%8C%80.jpg) |
 | `images/photos/yonggungsa.jpg` | 해동용궁사 | Anna L Martin | CC BY 2.0 | [Haedong Yonggungsa Temple, Busan, South Korea.jpg](https://commons.wikimedia.org/wiki/File:Haedong_Yonggungsa_Temple%2C_Busan%2C_South_Korea.jpg) |

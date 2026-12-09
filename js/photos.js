@@ -1,9 +1,9 @@
 /* 실제 사진 (Wikimedia Commons, 자유 이용 라이선스)
    사진을 바꾸려면 images/photos/ 의 파일을 교체하고 아래 출처를 고쳐 주세요. */
 const PHOTOS = {
-  haeundae: {src: "images/photos/haeundae.jpg", ko: "해운대해수욕장", author: "StephNurnberg", license: "CC BY 2.0", page: "https://commons.wikimedia.org/wiki/File:Haeundae_Beach_in_Busan.jpg"},
-  gwangalli: {src: "images/photos/gwangalli.jpg", ko: "광안리해수욕장 · 광안대교", author: "lumoplank", license: "CC0", page: "https://commons.wikimedia.org/wiki/File:Gwangan_Bridge_and_Gwangalli_Beach_-_Gwangalli2721.jpg"},
-  gamcheon: {src: "images/photos/gamcheon.jpg", ko: "감천문화마을", author: "Bernard Gagnon", license: "CC0", page: "https://commons.wikimedia.org/wiki/File:Gamcheon_Culture_Village.jpg"},
+  haeundae: {src: "images/photos/haeundae.jpg", ko: "해운대해수욕장", author: "Masterhatch", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Haeundae_District_and_Beach.jpg"},
+  gwangalli: {src: "images/photos/gwangalli.jpg", ko: "광안대교 야경", author: "Jeena Paradies", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Gwangan_Bridge_seen_Marine_City_at_Night_02.jpg"},
+  gamcheon: {src: "images/photos/gamcheon.jpg", ko: "감천문화마을", author: "S h y numis", license: "CC BY 4.0", page: "https://commons.wikimedia.org/wiki/File:Gamcheon_Culture_Village_March_30_2024_5.jpg"},
   jagalchi: {src: "images/photos/jagalchi.jpg", ko: "자갈치시장", author: "Bernard Gagnon", license: "CC0", page: "https://commons.wikimedia.org/wiki/File:Jagalchi_Market_02.jpg"},
   taejongdae: {src: "images/photos/taejongdae.jpg", ko: "태종대", author: "최광모 (Choe Kwangmo)", license: "CC0", page: "https://commons.wikimedia.org/wiki/File:20180514%ED%83%9C%EC%A2%85%EB%8C%80.jpg"},
   yonggungsa: {src: "images/photos/yonggungsa.jpg", ko: "해동용궁사", author: "Anna L Martin", license: "CC BY 2.0", page: "https://commons.wikimedia.org/wiki/File:Haedong_Yonggungsa_Temple%2C_Busan%2C_South_Korea.jpg"},
