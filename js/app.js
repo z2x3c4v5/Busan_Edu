@@ -150,10 +150,7 @@ function viewPick(){
   ${seon(topic().img, `Pick up to ${MAX_PICK} sentences!`, `말하고 싶은 문장을 ${MAX_PICK}개까지 골라요. 고민되면 🎲 랜덤!`, "", true)}
   <div class="pickbar in">
     <span class="count" id="count">${countHTML()}</span>
-    <button class="btn sm quick" data-act="quick">⚡ 1문장 바로 시작</button>
     <button class="dice-btn sm" data-act="random" id="spinBtn"><span class="dice">🎲</span><b>랜덤으로 ${MAX_PICK}문장!</b></button>
-    <button class="btn ghost sm" data-act="clear" id="clearBtn" ${S.picked.length ? "" : "hidden"}>선택 지우기</button>
-    <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 ${S.slow ? "켜짐" : "꺼짐"}</button>
   </div>
   <div class="pick-grid">
     <section class="plist">${list.map((s, i) => {
@@ -520,7 +517,6 @@ function refreshPick(){
     c.setAttribute("aria-pressed", pos >= 0);
   });
   document.getElementById("count").innerHTML = countHTML();
-  document.getElementById("clearBtn").hidden = !S.picked.length;
   app.querySelectorAll('[data-act="start"]').forEach(b => { b.disabled = !S.picked.length; b.textContent = startLabel(); });
 }
 function setFocus(id){
@@ -602,7 +598,7 @@ function toggleMic(){
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t || t.disabled) return;
   const act = t.dataset.act, v = t.dataset.v;
-  if (!spinning && ["topic", "level", "start", "quick", "more", "finish", "restart", "judge-toggle", "judge", "clear", "slow", "myvoice"].includes(act)) SFX.play("pop");
+  if (!spinning && ["topic", "level", "start", "more", "finish", "restart", "judge-toggle", "judge", "slow", "myvoice"].includes(act)) SFX.play("pop");
   if (act === "say"){
     if (micState === "listening") return;
     speak(t.dataset.text, t, S.slow);
@@ -628,16 +624,11 @@ document.addEventListener("click", e => {
     refreshPick();
   }
   else if (act === "random"){ spinSentences(t); }
-  else if (act === "clear"){ if (spinning) return; S.picked = []; refreshPick(); }
   else if (act === "slow"){
     S.slow = !S.slow; saveSlow();
     app.querySelectorAll(".slowtgl").forEach(b => { b.classList.toggle("on", S.slow); b.textContent = b.textContent.replace(/켜짐|꺼짐/, S.slow ? "켜짐" : "꺼짐"); });
   }
   else if (act === "start"){ if (spinning) return; S.idx = 0; S.results = {}; go("practice"); }
-  else if (act === "quick"){
-    const all = allSentences();
-    S.picked = [all[Math.floor(Math.random() * all.length)].id]; S.idx = 0; S.results = {}; go("practice");
-  }
   else if (act === "more"){
     const rest = allSentences().filter(s => !S.picked.includes(s.id));
     if (rest.length){ S.picked.push(rest[Math.floor(Math.random() * rest.length)].id); S.idx = S.picked.length - 1; go("practice"); }
