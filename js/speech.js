@@ -10,15 +10,18 @@ if (hasTTS){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () =
 /* 한국어 고유명사는 영어 음성이 읽기 쉬운 철자로 바꿔 읽어요 */
 const spokenForm = text => String(text).replace(LEX_RX, m => lexOf(m).say);
 
-let ttsOwner = null;
+let ttsOwner = null, ttsToken = 0;
 function stopSpeak(){
+  ttsToken++;
   if (hasTTS) speechSynthesis.cancel();
   if (ttsOwner){ ttsOwner.classList.remove("playing"); ttsOwner = null; }
 }
-function speak(text, btn, slow){
-  if (!hasTTS) return;
+/* onDone: 끝까지 다 읽었을 때만 불려요 (중간에 멈추면 안 불려요) */
+function speak(text, btn, slow, onDone){
+  if (!hasTTS){ onDone && onDone(); return; }
   const same = btn && ttsOwner === btn;
   stopSpeak(); if (same) return;
+  const token = ttsToken;
   const v = enVoice();
   const chunks = spokenForm(text).match(/[^.!?]+[.!?]*\s*/g) || [text];
   ttsOwner = btn || null; btn && btn.classList.add("playing");
@@ -26,7 +29,11 @@ function speak(text, btn, slow){
     const u = new SpeechSynthesisUtterance(t.trim());
     u.lang = "en-US"; if (v) u.voice = v;
     u.rate = slow ? 0.7 : 0.92;
-    if (i === chunks.length - 1) u.onend = () => { if (ttsOwner === btn){ btn && btn.classList.remove("playing"); ttsOwner = null; } };
+    if (i === chunks.length - 1) u.onend = () => {
+      if (token !== ttsToken) return;
+      if (ttsOwner === btn){ btn && btn.classList.remove("playing"); ttsOwner = null; }
+      onDone && onDone();
+    };
     u.onerror = () => { btn && btn.classList.remove("playing"); };
     speechSynthesis.speak(u);
   });

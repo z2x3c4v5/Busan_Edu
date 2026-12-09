@@ -2,7 +2,7 @@
 /* 부스용 공용 기기라서 학생 기록은 저장하지 않아요. (천천히 듣기 설정만 기억) */
 let S = freshState();
 function freshState(){
-  return {view: "home", topic: null, level: null, picked: [], focus: null, idx: 0, results: {}, slow: readSlow()};
+  return {view: "home", topic: null, level: null, picked: [], focus: null, idx: 0, results: {}, slow: readSlow(), counted: false, judge: false};
 }
 function readSlow(){ try { return localStorage.getItem("seon-speak-slow") === "1"; } catch(e){ return false; } }
 function saveSlow(){ try { localStorage.setItem("seon-speak-slow", S.slow ? "1" : "0"); } catch(e){} }
@@ -11,6 +11,15 @@ let mic = null;            // 녹음 중인 listen() 컨트롤러
 let micState = "idle";     // idle | listening
 let lastAudio = null;      // 방금 녹음한 내 목소리
 let justScored = false;    // 방금 채점됨 → 점수 애니메이션
+let cueing = false;        // "이제 네 차례!" 안내 중
+
+/* 오늘 도전한 사람 수 (이 기기 안에서만 세요. 이름·녹음은 저장하지 않아요) */
+const todayKey = () => "seon-count-" + new Date().toISOString().slice(0, 10);
+function todayCount(){ try { return +localStorage.getItem(todayKey()) || 0; } catch(e){ return 0; } }
+function countChallenger(){
+  if (S.counted) return; S.counted = true;
+  try { localStorage.setItem(todayKey(), todayCount() + 1); } catch(e){}
+}
 
 const app = document.getElementById("app");
 const layer = document.getElementById("layer");
@@ -50,14 +59,14 @@ function photoFigure(key, cls = ""){
   </figure>`;
 }
 
-function seon(img, en, ko, extra = ""){
-  return `<section class="seon-row in">
+function seon(img, en, ko, extra = "", compact = false){
+  return `<section class="seon-row in ${compact ? "compact" : ""}">
     <img class="seon-bob" src="${img}" alt="션이">
     <div class="bubble">
       ${extra}
       <div class="en">${deco(en)}</div>
       <div class="ko">${esc(ko)}</div>
-      ${sayBtn(en)}
+      ${compact ? "" : sayBtn(en)}
     </div>
   </section>`;
 }
@@ -93,6 +102,7 @@ function viewHome(){
       <small>${T.blurb}</small></span>
     </button>`;
   }).join("")}</section>
+  <p class="fineprint in">🎤 목소리는 말한 내용을 알아듣는 데만 쓰이고 저장되지 않아요.${todayCount() ? ` · 오늘 이 기기에서 <b>${todayCount()}명</b>이 도전했어요!` : ""}</p>
   ${envNotice()}`;
 }
 
@@ -122,13 +132,13 @@ function viewPick(){
   if (!S.focus || !list.some(s => s.id === S.focus)) S.focus = list[0].id;
   const f = list.find(s => s.id === S.focus);
   return `
-  ${crumbs()}
-  ${seon(topic().img, `Pick ${MAX_PICK} sentences you want to say!`, `말하고 싶은 문장을 ${MAX_PICK}개까지 골라 봐! 문장을 누르면 사진이 바뀌어.`)}
+  ${seon(topic().img, `Pick up to ${MAX_PICK} sentences!`, `말하고 싶은 문장을 ${MAX_PICK}개까지 골라요. 바로 해 보고 싶으면 ⚡을 누르세요!`, "", true)}
   <div class="pickbar in">
     <span class="count" id="count">${countHTML()}</span>
-    <button class="btn ghost sm" data-act="random">🎲 랜덤으로 ${MAX_PICK}개</button>
+    <button class="btn sm quick" data-act="quick">⚡ 1문장 바로 시작</button>
+    <button class="btn ghost sm" data-act="random">🎲 랜덤 ${MAX_PICK}개</button>
     <button class="btn ghost sm" data-act="clear" id="clearBtn" ${S.picked.length ? "" : "hidden"}>선택 지우기</button>
-    <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 듣기 ${S.slow ? "켜짐" : "꺼짐"}</button>
+    <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 ${S.slow ? "켜짐" : "꺼짐"}</button>
   </div>
   <div class="pick-grid">
     <section class="plist">${list.map((s, i) => {
@@ -143,11 +153,14 @@ function viewPick(){
         ${sayBtn(s.en)}
       </div>`;
     }).join("")}</section>
-    <aside class="preview-pane in" id="preview">${previewHTML(f)}</aside>
+    <aside class="preview-pane in">
+      <div id="preview">${previewHTML(f)}</div>
+      <button class="btn big start-wide" data-act="start" ${S.picked.length ? "" : "disabled"}>${startLabel()}</button>
+    </aside>
   </div>
-  <div class="nav sticky">
+  <div class="nav pick-nav">
     <button class="btn ghost" data-act="go" data-v="level">← 난이도</button>
-    <button class="btn big" data-act="start" id="startBtn" ${S.picked.length ? "" : "disabled"}>${startLabel()}</button>
+    <button class="btn big start-narrow" data-act="start" ${S.picked.length ? "" : "disabled"}>${startLabel()}</button>
   </div>`;
 }
 const countHTML = () => `${[...Array(MAX_PICK)].map((_, i) => `<i class="${i < S.picked.length ? "on" : ""}"></i>`).join("")}<b>${S.picked.length}</b> / ${MAX_PICK} 선택`;
@@ -164,75 +177,88 @@ function viewPractice(){
   const list = pickedSentences(), s = list[S.idx], r = S.results[s.id];
   const tips = [...new Set((s.en.match(LEX_RX) || []).map(m => lexOf(m)).filter(x => !x.plain).map(x => x.w))]
     .map(w => { const x = lexOf(w); return `<span class="tip"><b>${esc(x.w)}</b> ${esc(x.ko)} · <i>${esc(x.say.toLowerCase())}</i></span>`; }).join("");
-  const last = S.idx === list.length - 1;
-  const done = list.filter(x => S.results[x.id]).length;
   return `
-  ${crumbs()}
-  <div class="progress in"><span style="--w:${Math.round(100 * done / list.length)}%"></span></div>
   <nav class="dots in" aria-label="진행">${list.map((x, i) => {
     const rr = S.results[x.id];
-    return `<button data-act="jump" data-v="${i}" class="${i === S.idx ? "cur" : ""} ${rr ? "done" : ""}" aria-label="${i + 1}번 문장">${rr ? rr.best : i + 1}</button>`;
+    return `<button data-act="jump" data-v="${i}" class="${i === S.idx ? "cur" : ""} ${rr ? "done" : ""}" aria-label="${i + 1}번 문장">${rr ? "★".repeat(rr.stars) : i + 1}</button>`;
   }).join("")}</nav>
   <section class="stage in" style="--tc:${topic().color}">
-    <div class="stage-photo">${photoFigure(s.photo, "banner")}</div>
-    <div class="stage-top">
-      <img class="seon-sm ${micState === "listening" ? "listening" : ""}" src="${micState === "listening" ? IMG.study : (r && r.last.stars >= 2 ? IMG.please : IMG.study)}" alt="션이">
-      <div>
-        <span class="eyebrow">문장 ${S.idx + 1} / ${list.length}</span>
+    <div class="stage-main">
+      <div class="stage-photo">${photoFigure(s.photo, "side")}</div>
+      <div class="stage-text">
+        <span class="eyebrow">문장 ${S.idx + 1} / ${list.length} · ${LEVELS[S.level].label}</span>
         <p class="target ${r && justScored ? "reveal" : ""}" id="target">${r ? resultWords(r.last.words) : deco(s.en)}</p>
         <p class="ko">${esc(s.ko)}</p>
         ${tips ? `<div class="tips"><small>발음 힌트</small>${tips}</div>` : ""}
+        <div class="listen-row">
+          <button class="btn go" data-act="listen-go" ${micState !== "idle" ? "disabled" : ""}>${SPK}<span>듣고 따라 말하기</span></button>
+          <button class="btn ghost sm" data-act="say" data-text="${esc(s.en)}">듣기만</button>
+          <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 ${S.slow ? "켜짐" : "꺼짐"}</button>
+        </div>
       </div>
     </div>
-    <div class="listen-row">
-      <button class="btn ghost" data-act="say" data-text="${esc(s.en)}">${SPK}<span>들어 보기</span></button>
-      <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 ${S.slow ? "켜짐" : "꺼짐"}</button>
+    <div class="stage-act">
+      <div class="mic-area ${cueing ? "cue" : micState}">
+        <img class="seon-mic ${micState === "listening" ? "listening" : ""}" src="${r && r.stars >= 2 && micState === "idle" ? IMG.please : IMG.study}" alt="">
+        <button class="mic" data-act="mic" ${hasSTT ? "" : "disabled"} aria-label="${micState === "listening" ? "녹음 멈추기" : "녹음 시작"}">
+          <span class="wave w1"></span><span class="wave w2"></span><span class="wave w3"></span>
+          <span class="ring" id="lvl"></span>${MIC}
+        </button>
+        <div class="mic-text">
+          <div class="mic-label" id="micLabel">${micLabel()}</div>
+          <div class="live" id="live"></div>
+          <div class="keyhint">스페이스바: 녹음 시작/멈춤</div>
+        </div>
+      </div>
+      <div id="result">${r ? resultCard(r) : judgeHTML()}</div>
     </div>
-
-    <div class="mic-area ${micState}">
-      <button class="mic" data-act="mic" ${hasSTT ? "" : "disabled"} aria-label="${micState === "listening" ? "녹음 멈추기" : "녹음 시작"}">
-        <span class="wave w1"></span><span class="wave w2"></span><span class="wave w3"></span>
-        <span class="ring" id="lvl"></span>${MIC}
-      </button>
-      <div class="mic-label">${micLabel()}</div>
-      <div class="live" id="live"></div>
-    </div>
-
-    <div id="result">${r ? resultCard(r) : ""}</div>
   </section>
   <div class="nav">
     ${S.idx > 0 ? `<button class="btn ghost" data-act="jump" data-v="${S.idx - 1}">← 이전 문장</button>` : `<button class="btn ghost" data-act="go" data-v="pick">← 문장 다시 고르기</button>`}
-    <button class="btn ${r ? "glow" : "ghost"}" data-act="${last ? "finish" : "jump"}" data-v="${S.idx + 1}">${last ? "결과 보기 🏆" : "다음 문장 →"}</button>
+    <button class="btn ghost" data-act="${S.idx === list.length - 1 ? "finish" : "jump"}" data-v="${S.idx + 1}">${S.idx === list.length - 1 ? "결과 보기 🏆" : "다음 문장 →"}</button>
   </div>
   ${envNotice()}`;
 }
 
+/* 선생님 판정: 인식이 안 될 때 선생님이 직접 별을 줘요 */
+function judgeHTML(){
+  return `<div class="judge ${S.judge ? "open" : ""}">
+    <button class="linkbtn" data-act="judge-toggle">👩‍🏫 선생님 판정</button>
+    <span class="jbtns">${[1, 2, 3].map(n => `<button class="jbtn" data-act="judge" data-v="${n}">${"★".repeat(n)}</button>`).join("")}</span>
+  </div>`;
+}
+
 function micLabel(){
   if (!hasSTT) return "이 브라우저는 음성 인식을 지원하지 않아요";
+  if (cueing) return "이제 네 차례! 🎤";
   if (micState === "listening") return "듣고 있어요… 다 말하면 버튼을 눌러요";
-  return S.results[pickedSentences()[S.idx].id] ? "다시 도전하기" : "버튼을 누르고 문장을 말해 보세요";
+  return S.results[pickedSentences()[S.idx].id] ? "한 번 더 해 볼까요?" : "버튼을 누르고 말해 보세요";
 }
 
 function resultWords(words){
-  return words.map((w, i) => `<span class="w ${w.status}" style="--i:${i}">${deco(w.text)}</span>`).join(" ");
+  /* 단어를 누르면 그 단어를 들려줘요 */
+  return words.map((w, i) => `<span class="w ${w.status}" style="--i:${i}" data-act="say" data-text="${esc(w.text.replace(/[.,!?]/g, ""))}" role="button" tabindex="0">${deco(w.text)}</span>`).join(" ");
 }
 
 function resultCard(r){
   const x = r.last;
-  const msg = x.stars === 3 ? ["Excellent!", "완벽해! AI가 거의 다 알아들었어!"]
-            : x.stars === 2 ? ["Great job!", "아주 잘했어! 빨간 단어만 한 번 더 연습해 볼까?"]
-            : x.stars === 1 ? ["Good try!", "좋은 시도야! 천천히 듣고 다시 말해 보자."]
-            : ["Let's try again!", "조금 더 크고 또박또박 말해 볼까?"];
+  const msg = x.stars === 3 ? ["Excellent!", "완벽해요! AI가 다 알아들었어요!"]
+            : x.stars === 2 ? ["Great job!", "아주 잘했어요! 주황색 단어를 눌러 들어 보세요."]
+            : ["Good try!", "끝까지 말한 것 최고! 단어를 눌러 들어 보고 한 번 더 해 볼까요?"];
   const p0 = justScored && !reduceMotion ? 0 : x.score;
+  const list = pickedSentences(), last = S.idx === list.length - 1;
   return `<div class="rcard s${x.stars} ${justScored ? "fresh" : ""}">
     <div class="score" id="scoreRing" data-score="${x.score}" style="--p:${p0}"><span><b id="scoreNum">${p0}</b><small>%</small></span></div>
     <div class="rbody">
       ${starHTML(x.stars, justScored)}
       <div class="rmsg"><b>${msg[0]}</b> ${msg[1]}</div>
-      <div class="heard"><small>AI가 들은 문장</small>${x.heard ? esc(x.heard) : "<i>(알아들은 말이 없어요)</i>"}</div>
-      <div class="legend"><span class="w ok">맞음</span><span class="w near">비슷함</span><span class="w miss">놓침</span><span class="w ko">한국어 단어 ✓</span>
-        ${r.tries > 1 ? `<span class="best">최고 ${r.best}% · ${r.tries}번 도전</span>` : ""}</div>
-      ${lastAudio && r.audio ? `<button class="btn ghost sm" data-act="myvoice">▶ 내 목소리 듣기</button>` : ""}
+      ${x.teacher ? `<div class="heard"><small>선생님 판정</small>👩‍🏫 선생님이 들어 주셨어요</div>`
+        : `<div class="heard"><small>AI가 알아들은 말</small>${x.heard ? esc(x.heard) : "<i>(알아들은 말이 없어요)</i>"}</div>`}
+      <div class="ractions">
+        <button class="btn sm" data-act="${last ? "finish" : "jump"}" data-v="${S.idx + 1}">${last ? "결과 보기 🏆" : "다음 문장 →"}</button>
+        ${lastAudio && r.audio ? `<button class="btn ghost sm" data-act="myvoice">▶ 내 목소리</button>` : ""}
+        ${r.tries > 1 ? `<span class="best">최고 ${r.best}% · ${r.tries}번 도전</span>` : ""}
+      </div>
     </div>
   </div>`;
 }
@@ -241,25 +267,26 @@ function viewResult(){
   const list = pickedSentences();
   const done = list.filter(s => S.results[s.id]);
   const avg = done.length ? Math.round(done.reduce((a, s) => a + S.results[s.id].best, 0) / list.length) : 0;
-  const stars = avg >= 90 ? 3 : avg >= 70 ? 2 : avg >= 40 ? 1 : 0;
+  const stars = done.length ? starsFor(avg) : 0;
+  const canMore = allSentences().some(s => !S.picked.includes(s.id));
   return `
   ${crumbs()}
   <section class="final in">
     <div class="big-stamp" style="--tc:${topic().color}"><div><span class="t1">${esc(topic().en.toUpperCase())} · ${esc(LEVELS[S.level].en.toUpperCase())}</span><span class="t2">${done.length === list.length ? "CLEAR" : "GOOD TRY"}</span><span class="t3">BUSAN · ${new Date().getFullYear()}</span></div></div>
     <img class="seon-bob" src="${IMG.please}" alt="기뻐하는 션이">
     <div class="avg"><small>평균 정확도</small><b id="avgNum" data-score="${avg}">${reduceMotion ? avg : 0}%</b>${starHTML(stars, true)}</div>
-    <p class="ko">${stars >= 2 ? "Wonderful! 부산을 영어로 멋지게 소개했어요!" : "Good job! 끝까지 말한 것만으로도 최고예요!"}</p>
+    <p class="ko">${stars >= 2 ? "Wonderful! 부산을 영어로 멋지게 소개했어요!" : "Good job! 끝까지 말한 것만으로도 최고예요!"}<br><small>선생님께 이 화면을 보여 주고 스탬프를 받으세요 🎫</small></p>
   </section>
   <section class="rlist">${list.map((s, i) => {
     const r = S.results[s.id];
     return `<div class="ritem in" style="--d:${i + 2}">
       <span class="rthumb">${photoImg(s.photo)}</span>
       <div class="en">${r ? resultWords(r.last.words) : deco(s.en)}</div>
-      <span class="sc">${r ? `${r.best}%` : "—"}</span>${r ? starHTML(r.last.stars) : `<button class="btn ghost sm" data-act="jump" data-v="${i}">도전</button>`}
+      <span class="sc">${r ? `${r.best}%` : "—"}</span>${r ? starHTML(r.stars) : `<button class="btn ghost sm" data-act="jump" data-v="${i}">도전</button>`}
     </div>`;
   }).join("")}</section>
   <div class="nav">
-    <button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>
+    ${canMore ? `<button class="btn ghost" data-act="more">➕ 한 문장 더</button>` : `<button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>`}
     <button class="btn" data-act="restart">처음으로 (다음 친구)</button>
   </div>`;
 }
@@ -344,8 +371,7 @@ function refreshPick(){
   });
   document.getElementById("count").innerHTML = countHTML();
   document.getElementById("clearBtn").hidden = !S.picked.length;
-  const sb = document.getElementById("startBtn");
-  sb.disabled = !S.picked.length; sb.textContent = startLabel();
+  app.querySelectorAll('[data-act="start"]').forEach(b => { b.disabled = !S.picked.length; b.textContent = startLabel(); });
 }
 function setFocus(id){
   if (S.focus === id) return;
@@ -358,11 +384,11 @@ function setFocus(id){
 /* ---------- 녹음 & 채점 ---------- */
 function cancelMic(){
   if (mic){ const m = mic; mic = null; m.stop(); }
-  micState = "idle";
+  micState = "idle"; cueing = false;
 }
 
 async function startMic(){
-  stopSpeak();
+  stopSpeak(); cueing = false;
   const s = pickedSentences()[S.idx];
   micState = "listening";
   render();
@@ -376,7 +402,7 @@ async function startMic(){
   if (mic !== ctl) return;     // 화면을 떠나 취소됨
   mic = null;
 
-  const fail = msg => { micState = "idle"; render(); toast(msg); };
+  const fail = msg => { micState = "idle"; S.judge = true; render(); toast(msg); };
   if (out.error === "not-allowed" || out.error === "service-not-allowed")
     return fail("마이크 권한이 필요해요. 주소창의 🔒 아이콘에서 마이크를 허용해 주세요.");
   if (out.error === "audio-capture" && recorderOK){
@@ -391,12 +417,35 @@ async function startMic(){
   const x = scoreSpeech(s.en, out.candidates);
   if (lastAudio) URL.revokeObjectURL(lastAudio);
   lastAudio = out.audioUrl;
-  const prev = S.results[s.id];
-  S.results[s.id] = {last: x, best: Math.max(x.score, prev ? prev.best : 0), tries: (prev ? prev.tries : 0) + 1, audio: !!out.audioUrl};
   micState = "idle";
+  saveResult(s, x, !!out.audioUrl);
+  document.getElementById("result")?.scrollIntoView({block: "nearest", behavior: reduceMotion ? "auto" : "smooth"});
+}
+
+function saveResult(s, x, audio){
+  const prev = S.results[s.id];
+  const best = Math.max(x.score, prev ? prev.best : 0);
+  S.results[s.id] = {last: x, best, stars: Math.max(x.stars, prev ? prev.stars : 0), tries: (prev ? prev.tries : 0) + 1, audio};
+  S.judge = false;
+  countChallenger();
   justScored = true;
   render();
-  document.getElementById("result")?.scrollIntoView({block: "nearest", behavior: reduceMotion ? "auto" : "smooth"});
+}
+
+/* 듣기가 끝나면 "이제 네 차례!" 하고 바로 녹음을 시작해요 */
+function listenThenSpeak(btn){
+  const s = pickedSentences()[S.idx], id = s.id;
+  speak(s.en, btn, S.slow, () => {
+    if (S.view !== "practice" || micState !== "idle" || pickedSentences()[S.idx]?.id !== id) return;
+    cueing = true; render();
+    setTimeout(() => { if (cueing && S.view === "practice") startMic(); }, 700);
+  });
+}
+
+function toggleMic(){
+  if (S.view !== "practice" || !hasSTT) return;
+  if (micState === "listening"){ mic && mic.stop(); }
+  else if (!cueing) startMic();
 }
 
 /* ---------- 이벤트 ---------- */
@@ -404,6 +453,7 @@ document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t || t.disabled) return;
   const act = t.dataset.act, v = t.dataset.v;
   if (act === "say"){
+    if (micState === "listening") return;
     speak(t.dataset.text, t, S.slow);
     const item = t.closest(".pitem"); if (item){ setFocus(item.dataset.id); refreshPick(); }
   }
@@ -432,12 +482,25 @@ document.addEventListener("click", e => {
     app.querySelectorAll(".slowtgl").forEach(b => { b.classList.toggle("on", S.slow); b.textContent = b.textContent.replace(/켜짐|꺼짐/, S.slow ? "켜짐" : "꺼짐"); });
   }
   else if (act === "start"){ S.idx = 0; S.results = {}; go("practice"); }
-  else if (act === "jump"){ cancelMic(); S.idx = Math.max(0, Math.min(+v, S.picked.length - 1)); S.view = "practice"; render(true); window.scrollTo(0, 0); }
-  else if (act === "finish"){ go("result"); }
-  else if (act === "mic"){
-    if (micState === "listening"){ mic && mic.stop(); }
-    else startMic();
+  else if (act === "quick"){
+    const all = allSentences();
+    S.picked = [all[Math.floor(Math.random() * all.length)].id]; S.idx = 0; S.results = {}; go("practice");
   }
+  else if (act === "more"){
+    const rest = allSentences().filter(s => !S.picked.includes(s.id));
+    if (rest.length){ S.picked.push(rest[Math.floor(Math.random() * rest.length)].id); S.idx = S.picked.length - 1; go("practice"); }
+  }
+  else if (act === "listen-go"){ if (micState === "idle" && !cueing) listenThenSpeak(t); }
+  else if (act === "judge-toggle"){ S.judge = !S.judge; t.closest(".judge").classList.toggle("open", S.judge); }
+  else if (act === "judge"){
+    cancelMic(); cueing = false;
+    const n = +v, s = pickedSentences()[S.idx];
+    saveResult(s, {score: [0, 60, 85, 100][n], stars: n, teacher: true, heard: "",
+      words: s.en.split(/\s+/).map(w => ({text: w, status: "ok"}))}, false);
+  }
+  else if (act === "jump"){ cancelMic(); cueing = false; S.judge = false; S.idx = Math.max(0, Math.min(+v, S.picked.length - 1)); S.view = "practice"; render(true); window.scrollTo(0, 0); }
+  else if (act === "finish"){ go("result"); }
+  else if (act === "mic"){ toggleMic(); }
   else if (act === "myvoice"){ if (lastAudio){ stopSpeak(); new Audio(lastAudio).play(); } }
   else if (act === "restart"){ resetAll(); }
 });
@@ -459,11 +522,60 @@ function resetAll(){
   render(true); window.scrollTo(0, 0);
 }
 
-/* ---------- 부스용: 2분 동안 아무 입력이 없으면 처음 화면으로 ---------- */
-const IDLE_MS = 120000;
-let idleT;
-function bump(){ clearTimeout(idleT); idleT = setTimeout(() => { if (S.view !== "home" && micState === "idle") resetAll(); else bump(); }, IDLE_MS); }
-["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, bump, {passive: true}));
+/* ---------- 키보드: 선생님용 단축키 ---------- */
+document.addEventListener("keydown", e => {
+  if (attractOn){ hideAttract(); e.preventDefault(); return; }
+  if (e.code === "Space" && S.view === "practice"){
+    e.preventDefault(); if (!e.repeat) toggleMic();
+  } else if (e.key === "Escape" && S.view !== "home"){
+    resetAll();
+  } else if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".w[data-act]")){
+    e.preventDefault(); e.target.click();
+  }
+});
+
+/* ---------- 부스용: 아무도 안 쓰면 처음 화면 → 사람을 부르는 대기 화면 ---------- */
+const IDLE_MS = 90000;
+let idleT, attractOn = false, attractT;
+const attract = document.getElementById("attract");
+function bump(){
+  clearTimeout(idleT);
+  idleT = setTimeout(() => {
+    if (micState !== "idle" || cueing){ bump(); return; }
+    if (S.view !== "home") resetAll();
+    showAttract();
+  }, IDLE_MS);
+}
+function showAttract(){
+  if (attractOn) return;
+  attractOn = true; stopSpeak();
+  const keys = Object.keys(PHOTOS).sort(() => Math.random() - 0.5);
+  const n = todayCount();
+  attract.innerHTML = `
+    <div class="att-photos">${keys.map((k, i) => `<div class="att-ph ${i === 0 ? "on" : ""}"><img src="${PHOTOS[k].src}" alt=""><span>${esc(PHOTOS[k].ko)}</span></div>`).join("")}</div>
+    <div class="att-card">
+      <img class="seon-bob" src="${IMG.hello}" alt="션이">
+      <div>
+        <b class="att-en">Try me! 🎤</b>
+        <span class="att-ko">영어로 부산을 말해 봐요!</span>
+        <span class="att-sub">명소 · 음식 · 축제 — 1분이면 OK</span>
+        ${n ? `<span class="att-count">오늘 <b>${n}명</b>이 도전했어요!</span>` : ""}
+        <span class="att-tap">화면을 눌러 시작하세요</span>
+      </div>
+    </div>`;
+  attract.hidden = false;
+  let i = 0;
+  const phs = attract.querySelectorAll(".att-ph");
+  attractT = setInterval(() => { phs[i].classList.remove("on"); i = (i + 1) % phs.length; phs[i].classList.add("on"); }, 4500);
+}
+function hideAttract(){
+  attractOn = false; clearInterval(attractT);
+  attract.hidden = true; attract.innerHTML = "";
+  bump();
+}
+/* 대기 화면을 누른 첫 터치는 화면을 깨우기만 해요 (뒤에 있는 버튼이 눌리지 않게) */
+attract.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); hideAttract(); });
+["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => { if (!attractOn) bump(); }, {passive: true}));
 bump();
 
 render(true);

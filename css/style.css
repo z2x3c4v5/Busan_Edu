@@ -349,3 +349,123 @@ rt{font-family:var(--f-en);font-weight:700;font-size:.5em;color:var(--gold);lett
   .ritem{grid-template-columns:auto minmax(0,1fr) auto}
   .ritem .stars{display:none}
 }
+
+/* ================= v3: 크롬북 화면 맞춤 + 체험 부스 기능 ================= */
+[hidden]{display:none!important}
+.fineprint{margin:0;text-align:center;font-size:14px;color:var(--ink-2)}
+.fineprint b{color:var(--navy-2)}
+.linkbtn{background:none;border:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;font-size:14px;padding:6px 4px;font-weight:700}
+
+/* 낮은 화면(크롬북 등)에서는 머리글을 얇게 */
+@media (max-height:800px){
+  .cover{padding:8px 16px}
+  .cover-in{gap:8px}
+  .brand b{font-size:19px;display:inline}
+  .brand small{display:inline;margin-left:10px}
+  .homebtn{padding:5px 14px;font-size:15px}
+  .steps-wrap{margin-top:6px}
+  .steps li{padding-bottom:4px}
+  main{padding-top:14px;gap:14px}
+  .seon-row img{width:110px}
+  .bubble{padding:12px 16px}
+  .bubble .en{font-size:18px}
+}
+
+/* ---------- 문장 고르기 ---------- */
+.seon-row.compact{grid-template-columns:auto minmax(0,1fr)}
+.seon-row.compact img{width:72px}
+.seon-row.compact .bubble{padding:8px 14px;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.seon-row.compact .bubble .en{font-size:17px}
+.seon-row.compact .bubble .ko{margin:0;font-size:15px}
+.btn.quick{background:var(--seon-red)}
+.preview-pane .start-wide{width:100%}
+.pick-nav{padding-top:4px}
+.pick-nav .start-narrow{display:none}
+.photo.big{aspect-ratio:16/10}
+
+/* ---------- 말하기: 사진+문장 한 줄, 마이크+결과 한 줄 → 스크롤 없이 ---------- */
+.stage{padding:18px;gap:14px}
+.stage-photo{margin:0}
+.stage-main{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:18px;align-items:center}
+.photo.side{aspect-ratio:4/3;border-radius:16px}
+.photo.side figcaption{padding:22px 10px 8px}
+.photo.side figcaption b{font-size:18px}
+.stage-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+.target{margin:2px 0}
+.listen-row{margin-top:8px;align-items:center}
+.btn.go{background:var(--ok)}
+.btn.go svg{width:22px;height:22px}
+
+.stage-act{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;border-top:2px dashed var(--line);padding-top:14px}
+.mic-area{flex-direction:row;border-top:0;padding:0;gap:14px;align-items:center}
+.seon-mic{width:84px;transition:transform .3s}
+.seon-mic.listening{animation:listenBob .6s ease-in-out infinite alternate}
+.mic{width:96px;height:96px;flex:none}
+.mic-text{display:flex;flex-direction:column;gap:2px;min-width:170px;max-width:260px}
+.mic-label{font-size:18px}
+.live{text-align:left;min-height:24px;font-size:16px}
+.keyhint{font-size:12px;color:var(--ink-2);opacity:.8}
+.mic-area.cue .mic{background:var(--gold);box-shadow:0 6px 0 color-mix(in srgb,var(--gold) 60%,#000);animation:cuePulse .35s ease-in-out infinite alternate}
+.mic-area.cue .mic-label{color:var(--seon-red);font-size:22px;font-family:var(--f-display);font-weight:400}
+@keyframes cuePulse{to{transform:scale(1.08)}}
+#result:empty{display:none}
+.rcard{padding:12px 16px;gap:14px}
+.score{width:96px;height:96px}
+.score b{font-size:30px}
+.ractions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:2px}
+.ractions .best{font-size:13px;color:var(--ink-2);font-weight:700}
+
+/* 단어를 누르면 들려줘요 */
+.target .w,.ritem .w{cursor:pointer}
+.target .w:hover{filter:brightness(.95);outline:2px solid currentColor;outline-offset:1px}
+.w.miss{background:var(--near-soft);color:#c2570c;text-decoration:underline dotted;text-underline-offset:6px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .w.miss{color:#ffb070}}
+:root[data-theme="dark"] .w.miss{color:#ffb070}
+
+/* 선생님 판정 */
+.judge{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.judge .jbtns{display:none;gap:6px}
+.judge.open .jbtns{display:inline-flex}
+.jbtn{background:var(--paper);border:2px solid var(--gold);color:var(--gold);border-radius:999px;padding:6px 14px;font-size:18px;min-height:42px;letter-spacing:1px}
+.jbtn:hover{background:var(--gold-soft)}
+
+.dots button{min-width:54px;color:var(--gold)}
+.dots button:not(.done){color:inherit}
+
+/* ---------- 대기 화면 (사람 부르기) ---------- */
+.attract{position:fixed;inset:0;z-index:50;background:#000;cursor:pointer;overflow:hidden}
+.att-photos,.att-ph{position:absolute;inset:0}
+.att-ph{opacity:0;transition:opacity 1.2s ease}
+.att-ph.on{opacity:1}
+.att-ph img{width:100%;height:100%;object-fit:cover;animation:kenburns 9s ease-in-out infinite alternate}
+.att-ph span{position:absolute;right:24px;top:20px;color:#fff;font-family:var(--f-display);font-size:26px;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.att-card{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);display:flex;align-items:center;gap:22px;background:rgba(255,255,255,.94);color:#1b2040;
+  border-radius:32px;padding:18px 34px 18px 18px;box-shadow:0 20px 50px rgba(0,0,0,.4);width:max-content;max-width:calc(100vw - 32px);animation:rise .8s cubic-bezier(.2,.9,.3,1.15) both}
+.att-card img{width:150px}
+.att-card div{display:flex;flex-direction:column;gap:2px}
+.att-en{font-family:var(--f-en);font-weight:900;font-size:54px;line-height:1;color:#e1252f}
+.att-ko{font-family:var(--f-display);font-size:34px}
+.att-sub{font-size:18px;color:#565d82}
+.att-count{font-size:17px;margin-top:4px}
+.att-count b{color:#2b3a7a}
+.att-tap{margin-top:8px;font-weight:700;color:#b8913f;animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+
+/* ---------- 좁은 화면 ---------- */
+@media (max-width:820px){
+  .preview-pane .start-wide{display:none}
+  .pick-nav{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 10px;z-index:3}
+  .pick-nav .start-narrow{display:inline-flex}
+  .stage-main{grid-template-columns:1fr}
+  .photo.side{aspect-ratio:16/9}
+  .stage-act{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .stage-photo{margin:0}
+  .mic-area{justify-content:center}
+  .seon-mic{width:64px}
+  .att-card{flex-direction:column;text-align:center;padding:18px}
+  .att-card img{width:100px}
+  .att-en{font-size:40px}
+  .att-ko{font-size:26px}
+}

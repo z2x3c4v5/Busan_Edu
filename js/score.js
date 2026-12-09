@@ -121,6 +121,9 @@ function align(T, H, W){
   return {total: dp[n][m], per};
 }
 
+/* 체험 부스용: 끝까지 말하면 최소 별 1개 */
+const starsFor = score => score >= 85 ? 3 : score >= 60 ? 2 : 1;
+
 /* 목표 문장 + 인식 후보들 → 결과
    words: 화면에 보여줄 원래 단어별 상태 (ok / near / miss / ko = 한국어 고유명사) */
 function scoreSpeech(target, candidates){
@@ -143,5 +146,5 @@ function scoreSpeech(target, candidates){
     return {text: w, status: lex ? "ko" : v >= 0.99 ? "ok" : v >= 0.5 ? "near" : "miss"};
   });
   const score = Math.min(100, Math.round(100 * best.r.total / totalW));
-  return {score, words, heard: best.cand, stars: score >= 90 ? 3 : score >= 70 ? 2 : score >= 40 ? 1 : 0};
+  return {score, words, heard: best.cand, stars: starsFor(score)};
 }
