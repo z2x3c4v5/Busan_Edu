@@ -603,3 +603,5 @@ body{padding-bottom:56px}
   background:var(--paper-2);color:var(--ink-2);border:2px solid var(--line);animation:popIn .4s cubic-bezier(.2,1.8,.4,1) both;animation-delay:calc(.4s + var(--i) * .15s)}
 .chip.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 @media (max-width:820px){.clear-chips{justify-content:center}}
+.ritem{grid-template-columns:auto minmax(0,1fr) auto}
+.rclear{background:var(--ok);color:#fff;font-family:var(--f-en);font-weight:900;font-size:14px;padding:6px 12px;border-radius:999px;white-space:nowrap}

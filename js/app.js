@@ -343,7 +343,7 @@ function viewResult(){
     return `<div class="ritem in" style="--d:${i + 2}">
       <span class="rthumb">${photoImg(s.photo)}</span>
       <div class="en">${r ? resultWords(r.last.words) : deco(s.en)}</div>
-      <span class="sc">${r ? `${r.best}%` : "—"}</span>${r ? starHTML(r.stars) : `<button class="btn ghost sm" data-act="jump" data-v="${i}">도전</button>`}
+      ${r ? `<span class="rclear">✓ CLEAR</span>` : `<button class="btn ghost sm" data-act="jump" data-v="${i}">도전</button>`}
     </div>`;
   }).join("")}</section>`;
 }
