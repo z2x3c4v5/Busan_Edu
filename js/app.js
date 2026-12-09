@@ -12,6 +12,10 @@ let micState = "idle";     // idle | listening
 let lastAudio = null;      // 방금 녹음한 내 목소리
 let justScored = false;    // 방금 채점됨 → 점수 애니메이션
 let cueing = false;        // "이제 네 차례!" 안내 중
+const MAX_TRIES = 3;       // 한 문장에 말하기 기회
+const PASS_SCORE = 90;     // 이 점수 이상이면 바로 다음 문장으로
+const AUTO_NEXT_MS = 3000;
+let autoNextT = null;      // 자동으로 다음 문장 넘어가기 타이머
 
 /* 오늘 도전한 사람 수 (이 기기 안에서만 세요. 이름·녹음은 저장하지 않아요) */
 const todayKey = () => "seon-count-" + new Date().toISOString().slice(0, 10);
@@ -203,7 +207,7 @@ function viewPractice(){
         <p class="ko">${esc(s.ko)}</p>
         ${tips ? `<div class="tips"><small>발음 힌트</small>${tips}</div>` : ""}
         <div class="listen-row">
-          <button class="btn go" data-act="listen-go" ${micState !== "idle" ? "disabled" : ""}>${SPK}<span>듣고 따라 말하기</span></button>
+          <button class="btn go" data-act="listen-go" ${micState !== "idle" || outOfTries(s) ? "disabled" : ""}>${SPK}<span>듣고 따라 말하기</span></button>
           <button class="btn ghost sm" data-act="say" data-text="${esc(s.en)}">듣기만</button>
           <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 ${S.slow ? "켜짐" : "꺼짐"}</button>
         </div>
@@ -212,12 +216,13 @@ function viewPractice(){
     <div class="stage-act">
       <div class="mic-area ${cueing ? "cue" : micState}">
         <img class="seon-mic ${micState === "listening" ? "listening" : ""}" src="${r && r.stars >= 2 && micState === "idle" ? IMG.please : IMG.study}" alt="">
-        <button class="mic" data-act="mic" ${hasSTT ? "" : "disabled"} aria-label="${micState === "listening" ? "녹음 멈추기" : "녹음 시작"}">
+        <button class="mic" data-act="mic" ${hasSTT && !outOfTries(s) ? "" : "disabled"} aria-label="${micState === "listening" ? "녹음 멈추기" : "녹음 시작"}">
           <span class="wave w1"></span><span class="wave w2"></span><span class="wave w3"></span>
           <span class="ring" id="lvl"></span>${MIC}
         </button>
         <div class="mic-text">
           <div class="mic-label" id="micLabel">${micLabel()}</div>
+          ${triesHTML(s)}
           <div class="live" id="live"></div>
           <div class="keyhint">스페이스바: 녹음 시작/멈춤</div>
         </div>
@@ -232,6 +237,20 @@ function viewPractice(){
   ${envNotice()}`;
 }
 
+const triesOf = s => (S.results[s.id] ? S.results[s.id].tries : 0);
+const outOfTries = s => triesOf(s) >= MAX_TRIES;
+function triesHTML(s){
+  const left = MAX_TRIES - triesOf(s);
+  return `<span class="tries" aria-label="남은 기회 ${left}번">${[...Array(MAX_TRIES)].map((_, i) => `<i class="${i < left ? "on" : ""}">🎤</i>`).join("")}<small>남은 기회 ${left}번</small></span>`;
+}
+function clearAutoNext(){ clearTimeout(autoNextT); autoNextT = null; }
+function nextOrFinish(){
+  clearAutoNext();
+  if (S.view !== "practice") return;
+  if (S.idx < S.picked.length - 1){ cancelMic(); SFX.play("whoosh"); S.judge = false; S.idx++; render(true); window.scrollTo(0, 0); }
+  else go("result");
+}
+
 /* 선생님 판정: 인식이 안 될 때 선생님이 직접 별을 줘요 */
 function judgeHTML(){
   return `<div class="judge ${S.judge ? "open" : ""}">
@@ -244,7 +263,10 @@ function micLabel(){
   if (!hasSTT) return "이 브라우저는 음성 인식을 지원하지 않아요";
   if (cueing) return "이제 네 차례! 🎤";
   if (micState === "listening") return "듣고 있어요… 다 말하면 버튼을 눌러요";
-  return S.results[pickedSentences()[S.idx].id] ? "한 번 더 해 볼까요?" : "버튼을 누르고 말해 보세요";
+  const s = pickedSentences()[S.idx], r = S.results[s.id];
+  if (outOfTries(s)) return "기회 3번을 다 썼어요!";
+  if (r && r.last.score >= PASS_SCORE) return "통과! 한 번 더 해도 좋아요";
+  return r ? "한 번 더 해 볼까요?" : "버튼을 누르고 말해 보세요";
 }
 
 function resultWords(words){
@@ -256,10 +278,13 @@ function resultCard(r){
   const x = r.last;
   const msg = x.stars === 3 ? ["Excellent!", "완벽해요! AI가 다 알아들었어요!"]
             : x.stars === 2 ? ["Great job!", "아주 잘했어요! 주황색 단어를 눌러 들어 보세요."]
-            : ["Good try!", "끝까지 말한 것 최고! 단어를 눌러 들어 보고 한 번 더 해 볼까요?"];
+            : ["Good try!", r.tries >= MAX_TRIES ? "끝까지 도전한 것 최고! 단어를 눌러 들어 보세요." : "끝까지 말한 것 최고! 단어를 눌러 들어 보고 한 번 더 해 볼까요?"];
   const p0 = justScored && !reduceMotion ? 0 : x.score;
   const list = pickedSentences(), last = S.idx === list.length - 1;
+  const auto = justScored && (x.score >= PASS_SCORE || r.tries >= MAX_TRIES);
+  const autoMsg = x.score >= PASS_SCORE ? `🎉 ${PASS_SCORE}점 이상 통과!` : "기회 3번을 다 썼어요";
   return `<div class="rcard s${x.stars} ${justScored ? "fresh" : ""}">
+    ${auto ? `<div class="autonext" style="--ms:${AUTO_NEXT_MS}ms"><b>${autoMsg}</b> ${last ? "결과 화면" : "다음 문장"}으로 넘어가요… <i></i></div>` : ""}
     <div class="score" id="scoreRing" data-score="${x.score}" style="--p:${p0}"><span><b id="scoreNum">${p0}</b><small>%</small></span></div>
     <div class="rbody">
       ${starHTML(x.stars, justScored)}
@@ -529,6 +554,7 @@ function setFocus(id){
 
 /* ---------- 녹음 & 채점 ---------- */
 function cancelMic(){
+  clearAutoNext();
   if (mic){ const m = mic; mic = null; m.stop(); }
   micState = "idle"; cueing = false;
 }
@@ -576,6 +602,8 @@ function saveResult(s, x, audio){
   countChallenger();
   justScored = true;
   render();
+  clearAutoNext();
+  if (x.score >= PASS_SCORE || S.results[s.id].tries >= MAX_TRIES) autoNextT = setTimeout(nextOrFinish, AUTO_NEXT_MS);
 }
 
 /* 듣기가 끝나면 "이제 네 차례!" 하고 바로 녹음을 시작해요 */
@@ -590,6 +618,8 @@ function listenThenSpeak(btn){
 
 function toggleMic(){
   if (S.view !== "practice" || !hasSTT) return;
+  if (micState !== "listening" && outOfTries(pickedSentences()[S.idx])) return;
+  clearAutoNext();
   if (micState === "listening"){ mic && mic.stop(); }
   else if (!cueing) startMic();
 }
@@ -601,6 +631,7 @@ document.addEventListener("click", e => {
   if (!spinning && ["topic", "level", "start", "more", "finish", "restart", "judge-toggle", "judge", "slow", "myvoice"].includes(act)) SFX.play("pop");
   if (act === "say"){
     if (micState === "listening") return;
+    if (autoNextT && S.view === "practice"){ clearAutoNext(); app.querySelector(".autonext")?.remove(); }
     speak(t.dataset.text, t, S.slow);
     const item = t.closest(".pitem"); if (item){ setFocus(item.dataset.id); refreshPick(); }
   }
@@ -633,7 +664,7 @@ document.addEventListener("click", e => {
     const rest = allSentences().filter(s => !S.picked.includes(s.id));
     if (rest.length){ S.picked.push(rest[Math.floor(Math.random() * rest.length)].id); S.idx = S.picked.length - 1; go("practice"); }
   }
-  else if (act === "listen-go"){ if (micState === "idle" && !cueing) listenThenSpeak(t); }
+  else if (act === "listen-go"){ if (micState === "idle" && !cueing && !outOfTries(pickedSentences()[S.idx])){ clearAutoNext(); listenThenSpeak(t); } }
   else if (act === "judge-toggle"){ S.judge = !S.judge; t.closest(".judge").classList.toggle("open", S.judge); }
   else if (act === "judge"){
     cancelMic(); cueing = false;
@@ -644,7 +675,7 @@ document.addEventListener("click", e => {
   else if (act === "jump"){ cancelMic(); SFX.play(+v < S.idx ? "back" : "whoosh"); cueing = false; S.judge = false; S.idx = Math.max(0, Math.min(+v, S.picked.length - 1)); S.view = "practice"; render(true); window.scrollTo(0, 0); }
   else if (act === "finish"){ go("result"); }
   else if (act === "mic"){ toggleMic(); }
-  else if (act === "myvoice"){ if (lastAudio){ stopSpeak(); new Audio(lastAudio).play(); } }
+  else if (act === "myvoice"){ clearAutoNext(); app.querySelector(".autonext")?.remove(); if (lastAudio){ stopSpeak(); new Audio(lastAudio).play(); } }
   else if (act === "restart"){ resetAll(); }
 });
 document.getElementById("homeBtn").addEventListener("click", () => {

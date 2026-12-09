@@ -583,3 +583,16 @@ body{padding-bottom:56px}
 @keyframes greetGlow{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 45%,transparent)}}
 @keyframes greetWave{0%,100%{transform:rotate(0)}30%{transform:rotate(-6deg) translateY(-4px)}60%{transform:rotate(5deg)}}
 @media (prefers-reduced-motion: reduce){.seon-row.greeting .bubble,.seon-row.greeting .seon-bob{animation:none}}
+
+/* ===== v8: 기회 3번, 90점 이상 자동 넘어가기 ===== */
+.tries{display:inline-flex;align-items:center;gap:3px;margin-top:4px}
+.tries i{font-style:normal;font-size:16px;filter:grayscale(1);opacity:.3;transition:all .3s}
+.tries i.on{filter:none;opacity:1}
+.tries small{margin-left:6px;font-weight:700;color:var(--ink-2);font-size:13px}
+.mic:disabled{filter:grayscale(.8);opacity:.5;cursor:not-allowed}
+.rcard{position:relative}
+.autonext{grid-column:1/-1;position:relative;overflow:hidden;border-radius:12px;padding:8px 12px 10px;background:color-mix(in srgb,var(--ok) 14%,var(--paper));font-size:15px;color:var(--ink);font-weight:700}
+.rcard.s1 .autonext,.rcard.s2 .autonext{background:color-mix(in srgb,var(--navy-2) 10%,var(--paper))}
+.autonext i{position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--ok);transform-origin:left;animation:autoBar var(--ms) linear forwards}
+.rcard.s1 .autonext i,.rcard.s2 .autonext i{background:var(--navy-2)}
+@keyframes autoBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
