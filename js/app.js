@@ -86,9 +86,20 @@ function crumbs(){
 }
 
 /* ---------- 화면 ---------- */
+const GREET_EN = "Hi! I'm Seon from Busan. Let's speak English and share Busan with the world!";
+/* 처음 화면이 열리면 션이가 먼저 영어로 인사해요 (브라우저는 화면을 한 번 눌러야 소리를 내 줘서, 누른 직후에 불러요) */
+function greet(delay = 350){
+  clearTimeout(greet.t);
+  greet.t = setTimeout(() => {
+    if (S.view !== "home" || attractOn) return;
+    const b = app.querySelector(".seon-row .say");
+    app.querySelector(".seon-row")?.classList.add("greeting");
+    speak(GREET_EN, b, false, () => app.querySelector(".seon-row")?.classList.remove("greeting"));
+  }, delay);
+}
 function viewHome(){
   return `
-  ${seon(IMG.hello, "Hi! I'm Seon from Busan. Let's speak English and share Busan with the world!",
+  ${seon(IMG.hello, GREET_EN,
     "안녕! 나는 부산 친구 션이야. 영어로 부산을 소개하고, 내 발음을 AI에게 들려줘 보자!",
     `<span class="eyebrow">Speaking Challenge</span>`)}
   <h2 class="sec-title in">어떤 주제로 말해 볼까요?</h2>
@@ -667,6 +678,7 @@ function resetAll(){
   S = freshState(); spinning = false;
   layer.innerHTML = ""; SFX.play("back");
   render(true); window.scrollTo(0, 0);
+  if (!attractOn) greet(500);
 }
 
 /* ---------- 키보드: 선생님용 단축키 ---------- */
@@ -689,8 +701,8 @@ function bump(){
   clearTimeout(idleT);
   idleT = setTimeout(() => {
     if (micState !== "idle" || cueing){ bump(); return; }
-    if (S.view !== "home") resetAll();
     showAttract();
+    if (S.view !== "home") resetAll();
   }, IDLE_MS);
 }
 function showAttract(){
@@ -720,6 +732,7 @@ function hideAttract(){
   attractOn = false; clearInterval(attractT);
   attract.hidden = true; attract.innerHTML = "";
   bump();
+  greet(450);
 }
 /* 대기 화면을 누른 첫 터치는 화면을 깨우기만 해요 (뒤에 있는 버튼이 눌리지 않게) */
 attract.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); hideAttract(); });
@@ -727,3 +740,5 @@ attract.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropaga
 bump();
 
 render(true);
+/* 맨 처음 켜면 '화면을 눌러 시작' 대기 화면부터 → 누르면 션이가 인사 */
+showAttract();

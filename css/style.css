@@ -576,3 +576,10 @@ body{padding-bottom:56px}
   .eb-text b{font-size:13px;padding:3px 8px}
   .pick-nav,.nav.sticky{bottom:52px}
 }
+
+/* ===== v7: 션이 첫인사 ===== */
+.seon-row.greeting .bubble{animation:greetGlow 1.6s ease-in-out infinite}
+.seon-row.greeting .seon-bob{animation:greetWave .9s ease-in-out infinite}
+@keyframes greetGlow{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 45%,transparent)}}
+@keyframes greetWave{0%,100%{transform:rotate(0)}30%{transform:rotate(-6deg) translateY(-4px)}60%{transform:rotate(5deg)}}
+@media (prefers-reduced-motion: reduce){.seon-row.greeting .bubble,.seon-row.greeting .seon-bob{animation:none}}
