@@ -500,3 +500,28 @@ rt{font-family:var(--f-en);font-weight:700;font-size:.5em;color:var(--gold);lett
 @keyframes ringOut{to{transform:scale(9);opacity:0;border-width:1px}}
 @media (max-width:720px){.dice-btn b{font-size:22px}.dice-btn .dice{font-size:32px}}
 .dice-btn:disabled{opacity:1}
+
+/* ===== v5: 난이도·문장 룰렛, 효과음, 행사 배지 ===== */
+.lcard.hot{border-color:var(--gold);transform:translateY(-8px) scale(1.04);box-shadow:0 0 0 5px var(--gold),0 18px 36px -12px rgba(0,0,0,.35)}
+.levels.decided .lcard:not(.winner){opacity:.35;filter:grayscale(.7);transform:scale(.94);transition:all .4s}
+.lcard.winner{border-color:var(--gold);z-index:2;animation:winner 1s cubic-bezier(.3,1.5,.5,1) both;box-shadow:0 0 0 6px var(--gold),0 24px 50px -14px rgba(0,0,0,.4)}
+.dice-btn.sm{padding:6px 18px 6px 10px;gap:8px;min-height:44px}
+.dice-btn.sm .dice{font-size:24px}
+.dice-btn.sm b{font-size:18px}
+.pitem.hot{border-color:#f08a24;box-shadow:0 0 0 4px #f08a24,0 12px 26px -12px #f08a24;transform:scale(1.02);transition:none}
+.pitem.lucky{animation:lucky .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes lucky{0%{transform:scale(1)}35%{transform:scale(1.06) rotate(-1deg)}65%{transform:scale(.99) rotate(.6deg)}100%{transform:scale(1)}}
+.btn.ready{animation:ready 1s cubic-bezier(.3,1.6,.5,1) 2}
+@keyframes ready{0%,100%{transform:scale(1)}40%{transform:scale(1.08);box-shadow:0 0 0 8px rgba(244,196,48,.55)}}
+
+body{padding-bottom:56px}
+#layer{bottom:70px}
+.event-badge{position:fixed;left:14px;bottom:12px;z-index:60;display:flex;align-items:center;gap:6px;pointer-events:none}
+.eb-text{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 13px 5px 6px;border-radius:999px;
+  background:var(--navy);color:#fff;font-family:var(--f-display);font-size:15px;letter-spacing:.5px;line-height:1;
+  box-shadow:0 6px 18px -6px rgba(0,0,0,.45);border:2px solid var(--gold)}
+.eb-text b{font-weight:400;background:var(--gold);color:var(--navy);border-radius:999px;padding:4px 9px}
+.eb-sfx{pointer-events:auto;position:fixed;right:14px;bottom:12px;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:var(--paper);font-size:18px;cursor:pointer;
+  box-shadow:0 4px 12px -6px rgba(0,0,0,.4);display:grid;place-items:center;padding:0}
+.eb-sfx.off{opacity:.65}
+@media (max-width:720px){.eb-text{font-size:15px;padding:5px 12px 5px 6px}.eb-sfx{width:34px;height:34px;font-size:15px}}
