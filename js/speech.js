@@ -10,15 +10,18 @@ if (hasTTS){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () =
 /* 한국어 고유명사는 영어 음성이 읽기 쉬운 철자로 바꿔 읽어요 */
 const spokenForm = text => String(text).replace(LEX_RX, m => lexOf(m).say);
 
-let ttsOwner = null;
+let ttsOwner = null, ttsToken = 0;
 function stopSpeak(){
+  ttsToken++;
   if (hasTTS) speechSynthesis.cancel();
   if (ttsOwner){ ttsOwner.classList.remove("playing"); ttsOwner = null; }
 }
-function speak(text, btn, slow){
-  if (!hasTTS) return;
+/* onDone: 끝까지 다 읽었을 때만 불려요 (중간에 멈추면 안 불려요) */
+function speak(text, btn, slow, onDone){
+  if (!hasTTS){ onDone && onDone(); return; }
   const same = btn && ttsOwner === btn;
   stopSpeak(); if (same) return;
+  const token = ttsToken;
   const v = enVoice();
   const chunks = spokenForm(text).match(/[^.!?]+[.!?]*\s*/g) || [text];
   ttsOwner = btn || null; btn && btn.classList.add("playing");
@@ -26,7 +29,11 @@ function speak(text, btn, slow){
     const u = new SpeechSynthesisUtterance(t.trim());
     u.lang = "en-US"; if (v) u.voice = v;
     u.rate = slow ? 0.7 : 0.92;
-    if (i === chunks.length - 1) u.onend = () => { if (ttsOwner === btn){ btn && btn.classList.remove("playing"); ttsOwner = null; } };
+    if (i === chunks.length - 1) u.onend = () => {
+      if (token !== ttsToken) return;
+      if (ttsOwner === btn){ btn && btn.classList.remove("playing"); ttsOwner = null; }
+      onDone && onDone();
+    };
     u.onerror = () => { btn && btn.classList.remove("playing"); };
     speechSynthesis.speak(u);
   });
@@ -46,6 +53,7 @@ function listen(handlers = {}){
   let rec, stream, mr, chunks = [], ac, raf, silenceT, maxT, stopped = false;
   const segs = [];          // 확정된 구간: [후보1, 후보2, ...]
   let interim = "", error = null;
+  const snapshots = [];     // 말하는 도중의 인식 결과도 채점 후보로 써요 (중간 결과가 더 정확할 때가 있어요)
 
   let resolveDone;
   const done = new Promise(r => resolveDone = r);
@@ -71,6 +79,7 @@ function listen(handlers = {}){
       for (let k = 0; k < K; k++) candidates.push(finals.map(s => s[k] ?? s[0]).join(" "));
       if (interim) candidates = candidates.map(c => c + " " + interim);
     } else if (interim) candidates = [interim];
+    candidates.push(...snapshots.slice(-4));
     resolveDone({candidates, audioUrl, error});
   };
 
@@ -92,7 +101,9 @@ function listen(handlers = {}){
         if (r.isFinal) segs[i] = Array.from(r).map(a => a.transcript.trim());
         else interim += r[0].transcript;
       }
-      handlers.onText && handlers.onText((segs.filter(Boolean).map(s => s[0]).join(" ") + " " + interim).trim());
+      const full = (segs.filter(Boolean).map(s => s[0]).join(" ") + " " + interim).trim();
+      if (full && snapshots[snapshots.length - 1] !== full) snapshots.push(full);
+      handlers.onText && handlers.onText(full);
       clearTimeout(silenceT);
       silenceT = setTimeout(stop, 1800);     // 말이 1.8초 멈추면 자동 종료
     };
