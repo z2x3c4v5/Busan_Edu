@@ -596,3 +596,10 @@ body{padding-bottom:56px}
 .autonext i{position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--ok);transform-origin:left;animation:autoBar var(--ms) linear forwards}
 .rcard.s1 .autonext i,.rcard.s2 .autonext i{background:var(--navy-2)}
 @keyframes autoBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* ===== v9: 결과 화면 미션 칩 (평균 점수 대신) ===== */
+.clear-chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;font-weight:700;font-size:17px;
+  background:var(--paper-2);color:var(--ink-2);border:2px solid var(--line);animation:popIn .4s cubic-bezier(.2,1.8,.4,1) both;animation-delay:calc(.4s + var(--i) * .15s)}
+.chip.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+@media (max-width:820px){.clear-chips{justify-content:center}}

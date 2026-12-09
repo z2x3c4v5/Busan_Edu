@@ -319,16 +319,14 @@ function qrSVG(text){
 
 function viewResult(){
   const list = pickedSentences(), c = certOf();
-  const avg = certAverage(c);
-  const stars = list.some(s => S.results[s.id]) ? starsFor(avg) : 0;
   const canMore = allSentences().some(s => !S.picked.includes(s.id));
   return `
   <section class="mission in" style="--tc:${topic().color}">
     <div class="cert-wrap" id="certWrap"><canvas id="certCanvas" class="cert-canvas" width="1080" height="1500" aria-label="상장"></canvas><i class="cert-shine"></i></div>
     <aside class="mission-side">
-      <div class="mc-title"><small>${c.complete ? "MISSION COMPLETE" : "GREAT CHALLENGE"}</small><b>${c.complete ? "미션 완료! 🎉" : "도전 완료! 👏"}</b>
+      <div class="mc-title"><small>${c.complete ? "MISSION CLEAR" : "NICE CHALLENGE"}</small><b>${c.complete ? "미션 클리어! 🎉" : "도전 완료! 👏"}</b>
         <span>${esc(topic().label)} · ${esc(LEVELS[S.level].label)} · ${list.length}문장</span></div>
-      <div class="avg"><small>평균 정확도</small><b id="avgNum" data-score="${avg}">${reduceMotion ? avg : 0}%</b>${starHTML(stars, true)}</div>
+      <div class="clear-chips">${list.map((x, i) => `<span class="chip ${S.results[x.id] ? "ok" : ""}" style="--i:${i}">${S.results[x.id] ? "✓" : "·"} 미션 ${i + 1}</span>`).join("")}</div>
       <div class="qr-card">
         <div class="qr">${qrSVG(certURL(c))}</div>
         <div class="qr-text"><b>📱 QR을 찍어 보세요!</b><span>휴대폰 카메라로 찍으면 <b>상장 이미지</b>를 바로 저장할 수 있어요. 이름도 넣을 수 있어요.</span></div>

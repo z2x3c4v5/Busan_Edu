@@ -40,7 +40,7 @@ function certImg(src){
 /* 구글 웹폰트는 글자 묶음별로 나눠 받아서, 상장에 쓰는 글자를 미리 다 불러 둬요 */
 async function certReady(c, name = ""){
   const T = TOPICS[c.topic], L = LEVELS[c.level];
-  const ko = `상장도전호이름평균정확도년월일0123456789-() 위사람은부산교육한마당「션이와함께!부산을말하다」에서${T.label}${L.label}영어말하기미션개를멋지게완수하였기에이상장을드립니다씩씩하게도전하였기에완료!${name}`;
+  const ko = `상장도전호이름평균정확도년월일0123456789-() 위사람은부산교육한마당「션이와함께!부산을말하다」에서${T.label}${L.label}영어말하기미션개를모두멋지게완수하였기에이상장을드립니다씩씩하게도전하였기에완료!${name}`;
   try {
     await Promise.all([
       document.fonts.load('400 80px "Do Hyeon"', ko),
@@ -67,6 +67,27 @@ function wrapLines(ctx, text, maxW){
   }
   if (line.trim()) lines.push(line.trim());
   return lines;
+}
+/* 두 줄로 나눌 때 두 줄 길이가 비슷하도록 */
+function balance2(ctx, text, maxW){
+  const w = String(text).split(" ");
+  let best = null;
+  for (let k = 1; k < w.length; k++){
+    const a = w.slice(0, k).join(" "), b = w.slice(k).join(" ");
+    const m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+    if (m <= maxW && (!best || m < best.m)) best = {m, lines: [a, b]};
+  }
+  return best ? best.lines : null;
+}
+/* 한글 문장: 띄어쓰기(일반 공백)에서만 줄을 바꿔요. NBSP로 묶은 말은 안 끊겨요 */
+function wrapWords(ctx, text, maxW){
+  const out = []; let line = "";
+  for (const w of String(text).split(" ")){
+    const t = line ? line + " " + w : w;
+    if (ctx.measureText(t).width > maxW && line){ out.push(line); line = w; } else line = t;
+  }
+  if (line) out.push(line);
+  return out;
 }
 /* 한글 문장은 글자 단위로도 줄바꿈 */
 function wrapKo(ctx, text, maxW){
@@ -146,7 +167,7 @@ async function drawCert(canvas, c, opt = {}){
   ctx.fillText(c.complete ? "상 장" : "도 전 상", W / 2 + (ctx.letterSpacing !== undefined ? 20 : 0), 262);
   ctx.restore();
   ctx.font = CF.en(30, 900); ctx.fillStyle = gold;
-  ctx.fillText(c.complete ? "★  MISSION COMPLETE  ★" : "★  GREAT CHALLENGE  ★", W / 2, 352);
+  ctx.fillText("★  2026 BUSAN SPEAKING CHALLENGE  ★", W / 2, 352);
 
   /* 번호 · 이름 (한 줄) */
   ctx.textAlign = "left"; ctx.font = CF.ko(28); ctx.fillStyle = ink2;
@@ -159,51 +180,68 @@ async function drawCert(canvas, c, opt = {}){
     ctx.strokeStyle = "#c9c2ab"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W - 380, 462); ctx.lineTo(W - 110, 462); ctx.stroke();
   }
 
-  /* 본문 */
-  ctx.textAlign = "center"; ctx.font = CF.ko(34); ctx.fillStyle = ink;
+  /* 본문: 띄어쓰기 단위로만 줄을 바꾸고, 2줄 안에 들어가도록 글자 크기를 맞춰요 */
+  const NB = "\u00a0", title = `「션이와${NB}함께!${NB}부산을${NB}말하다」에서`;
   const body = c.complete
-    ? `위 사람은 2026 부산교육한마당 「션이와 함께! 부산을 말하다」에서 ${T.label}(${L.label}) 영어 말하기 미션 ${c.items.length}개를 멋지게 완수하였기에 이 상장을 드립니다.`
-    : `위 사람은 2026 부산교육한마당 「션이와 함께! 부산을 말하다」에서 ${T.label}(${L.label}) 영어 말하기에 씩씩하게 도전하였기에 이 상장을 드립니다.`;
-  const bl = wrapKo(ctx, body, 840);
-  bl.forEach((ln, i) => ctx.fillText(ln, W / 2, 540 + i * 52));
-  let y = 540 + bl.length * 52;
+    ? `위 사람은 ${title} ${T.label}(${L.label}) 영어 말하기 미션을 모두 완수하였기에 이 상장을 드립니다.`
+    : `위 사람은 ${title} ${T.label}(${L.label}) 영어 말하기에 씩씩하게 도전하였기에 이 상장을 드립니다.`;
+  ctx.textAlign = "center"; ctx.fillStyle = ink;
+  let bfs = 36, bl;
+  for (; bfs >= 28; bfs -= 2){ ctx.font = CF.ko(bfs); bl = wrapWords(ctx, body, 880); if (bl.length <= 2) break; }
+  const blh = Math.round(bfs * 1.55);
+  bl.forEach((ln, i) => ctx.fillText(ln, W / 2, 545 + i * blh));
+  let y = 545 + bl.length * blh;
 
-  /* 미션 목록: 아래 공간에 맞게 글자 크기를 줄여요 */
-  const AVG_Y = 1120, maxBox = AVG_Y - 70 - y;
-  let fs = 30, rows, rowsH, lh;
-  for (; fs >= 20; fs -= 2){
-    ctx.font = CF.en(fs, 800); lh = Math.round(fs * 1.3);
-    rows = c.items.map(x => ({x, lines: wrapLines(ctx, all[x.i].en, 600)}));
-    rowsH = rows.reduce((a, r) => a + Math.max(r.lines.length * lh, 64) + 22, 0) + 40;
-    if (rowsH <= maxBox) break;
-  }
+  /* 미션 목록: 점수 대신 CLEAR 표시. 한 문장이 한두 줄에 들어가게 글자 크기를 맞춰요 */
+  const BANNER_Y = 1080, maxBox = BANNER_Y - 60 - y, textW = W - 200 - 90 - 150;
+  /* 1) 모든 문장이 한 줄에 들어가는 가장 큰 글자 → 2) 안 되면 두 줄을 비슷한 길이로 나눠요 (한 단어만 덩그러니 넘어가지 않게) */
+  let fs, rows, rowsH, lh;
+  const measure = (size, two) => {
+    ctx.font = CF.en(size, 800); lh = Math.round(size * 1.3);
+    rows = c.items.map(x => {
+      const t = all[x.i].en;
+      return {x, lines: ctx.measureText(t).width <= textW ? [t] : two ? balance2(ctx, t, textW) : null};
+    });
+    if (rows.some(r => !r.lines)) return false;
+    rowsH = rows.reduce((a, r) => a + Math.max(r.lines.length * lh, 56) + 20, 0) + 40;
+    return rowsH <= maxBox;
+  };
+  for (fs = 32; fs >= 24 && !measure(fs, false); fs -= 2);
+  if (fs < 24) for (fs = 30; fs >= 20 && !measure(fs, true); fs -= 2);
+  if (fs < 20){ fs = 20; ctx.font = CF.en(fs, 800); lh = 26;
+    rows = c.items.map(x => ({x, lines: wrapLines(ctx, all[x.i].en, textW)}));
+    rowsH = rows.reduce((a, r) => a + Math.max(r.lines.length * lh, 56) + 20, 0) + 40; }
   const boxY = y + Math.max(0, (maxBox - rowsH) / 2);
   ctx.fillStyle = "rgba(255,255,255,.85)"; roundRect(ctx, 100, boxY, W - 200, rowsH, 24); ctx.fill();
   ctx.strokeStyle = tc; ctx.lineWidth = 3; ctx.stroke();
   let ry = boxY + 30;
   rows.forEach((r, k) => {
-    const h = Math.max(r.lines.length * lh, 64), ty = ry + (h - r.lines.length * lh) / 2;
-    ctx.fillStyle = tc; ctx.beginPath(); ctx.arc(152, ty + lh / 2, 21, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = CF.en(24, 900); ctx.fillText(k + 1, 152, ty + lh / 2 + 1);
+    const h = Math.max(r.lines.length * lh, 56), ty = ry + (h - r.lines.length * lh) / 2, mid = ry + h / 2;
+    ctx.fillStyle = tc; ctx.beginPath(); ctx.arc(152, mid, 21, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = CF.en(24, 900); ctx.fillText(k + 1, 152, mid + 1);
     ctx.textAlign = "left"; ctx.fillStyle = ink; ctx.font = CF.en(fs, 800);
     r.lines.forEach((ln, j) => ctx.fillText(ln, 190, ty + lh / 2 + j * lh));
-    const mid = ry + h / 2;
-    ctx.textAlign = "right"; ctx.font = CF.en(34, 900); ctx.fillStyle = r.x.score >= 0 ? navy : "#aaa";
-    ctx.fillText(r.x.score >= 0 ? `${r.x.score}%` : "—", W - 130, mid - (r.x.score >= 0 ? 14 : 0));
-    if (r.x.score >= 0) drawStars(ctx, W - 210, mid + 22, r.x.stars, 12, 28);
-    ry += h + 22;
+    /* 오른쪽: CLEAR 배지 */
+    const done = r.x.score >= 0, bx = W - 125 - 124;
+    ctx.fillStyle = done ? "#1f8a4c" : "#e4e0d2"; roundRect(ctx, bx, mid - 21, 124, 42, 21); ctx.fill();
+    ctx.fillStyle = done ? "#fff" : "#9a947f"; ctx.textAlign = "center"; ctx.font = CF.en(20, 900);
+    ctx.fillText(done ? "✓ CLEAR" : "—", bx + 62, mid + 1);
+    ry += h + 20;
   });
 
-  /* 평균 정확도: 한 줄 */
-  const avg = certAverage(c), st = c.items.some(x => x.score >= 0) ? starsFor(avg) : 0;
-  ctx.textBaseline = "alphabetic";
-  ctx.font = CF.ko(32); const w1 = ctx.measureText("평균 정확도").width;
-  ctx.font = CF.en(92, 900); const w2 = ctx.measureText(`${avg}%`).width;
-  const w3 = 150, gx = W / 2 - (w1 + 24 + w2 + 30 + w3) / 2;
-  ctx.textAlign = "left"; ctx.font = CF.ko(32); ctx.fillStyle = ink2; ctx.fillText("평균 정확도", gx, AVG_Y + 30);
-  ctx.font = CF.en(92, 900); ctx.fillStyle = tc; ctx.fillText(`${avg}%`, gx + w1 + 24, AVG_Y + 50);
-  ctx.textBaseline = "middle";
-  drawStars(ctx, gx + w1 + 24 + w2 + 30 + 22, AVG_Y + 16, st, 22, 52);
+  /* 평균 점수 대신: MISSION CLEAR 리본 */
+  const bt = c.complete ? "MISSION CLEAR" : "NICE CHALLENGE";
+  ctx.font = CF.en(60, 900); const bw = ctx.measureText(bt).width + 200, bx0 = W / 2 - bw / 2, by0 = BANNER_Y - 10, bh = 96;
+  ctx.fillStyle = navy;   /* 리본 꼬리 */
+  for (const sgn of [-1, 1]){
+    const ex = sgn < 0 ? bx0 + 10 : bx0 + bw - 10;
+    ctx.beginPath(); ctx.moveTo(ex, by0 + 18); ctx.lineTo(ex + sgn * 70, by0 + 18); ctx.lineTo(ex + sgn * 46, by0 + 18 + bh / 2); ctx.lineTo(ex + sgn * 70, by0 + 18 + bh); ctx.lineTo(ex, by0 + 18 + bh); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = tc; roundRect(ctx, bx0, by0, bw, bh, 14); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 3; roundRect(ctx, bx0 + 8, by0 + 8, bw - 16, bh - 16, 10); ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(bt, W / 2, by0 + bh / 2 + 3);
+  ctx.fillStyle = "#f4b400";
+  starPath(ctx, bx0 + 50, by0 + bh / 2, 18); ctx.fill(); starPath(ctx, bx0 + bw - 50, by0 + bh / 2, 18); ctx.fill();
 
   /* 날짜 · 수여 */
   ctx.textAlign = "center";
