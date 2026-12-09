@@ -388,6 +388,17 @@ function render(animate = false){
   afterRender();
 }
 function afterRender(){
+  /* 주제를 고르면 션이가 그 주제 말풍선(Let's ...)을 바로 영어로 말해요 */
+  if (S.view === "level"){
+    const T = topic();
+    clearTimeout(greet.t);
+    greet.t = setTimeout(() => {
+      if (S.view !== "level" || topic() !== T) return;
+      const row = app.querySelector(".seon-row"), b = row?.querySelector(".say");
+      row?.classList.add("greeting");
+      speak(T.bubble[0], b, false, () => row?.classList.remove("greeting"));
+    }, reduceMotion ? 100 : 450);
+  }
   if (S.view === "practice" && justScored){
     const ring = document.getElementById("scoreRing"), num = document.getElementById("scoreNum");
     if (ring) countUp(+ring.dataset.score, v => { num.textContent = v; ring.style.setProperty("--p", v); });
