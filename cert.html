@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>션이 상장 저장</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="images/seon-hello.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&family=Nunito:wght@600;700;800;900&display=swap">
+<style>
+  :root{--navy:#1d2759;--gold:#b8913f;--bg:#eef0f7;--ink:#1b2040;--ink-2:#565d82;--line:#d8dbea;--paper:#fff}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1330;--ink:#eef0ff;--ink-2:#aab0d6;--line:#2c3366;--paper:#191e44}}
+  :root[data-theme="dark"]{--bg:#0f1330;--ink:#eef0ff;--ink-2:#aab0d6;--line:#2c3366;--paper:#191e44}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Gowun Dodum","Apple SD Gothic Neo",sans-serif;font-size:16px;line-height:1.5}
+  header{background:var(--navy);color:#fff;padding:14px 16px;text-align:center}
+  header b{font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:22px;display:block}
+  header small{color:#e6cf97;font-size:13px}
+  main{max-width:520px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+  label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+  label small{font-weight:400;color:var(--ink-2)}
+  input{font:inherit;font-size:18px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--paper);color:var(--ink)}
+  input:focus{outline:none;border-color:var(--gold)}
+  .cert{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 16px 40px -18px rgba(0,0,0,.5);background:#fffaf0;aspect-ratio:1080/1500}
+  .cert img{display:block;width:100%;height:auto;-webkit-touch-callout:default}
+  .hint{text-align:center;color:var(--ink-2);font-size:15px;margin:0}
+  .btns{display:flex;gap:10px}
+  .btns button{flex:1;font:inherit;font-weight:700;font-size:18px;min-height:54px;border-radius:999px;border:0;background:var(--navy);color:#fff;cursor:pointer}
+  .btns button.ghost{background:var(--paper);color:var(--ink);border:2px solid var(--line)}
+  .err{background:var(--paper);border-radius:16px;padding:24px;text-align:center}
+  .foot{text-align:center;font-size:13px;color:var(--ink-2)}
+  .foot a{color:inherit}
+</style>
+</head>
+<body>
+<header><b>🏆 션이의 상장</b><small>2026 부산교육한마당 · Speaking Challenge</small></header>
+<main id="main">
+  <p class="hint">상장을 만드는 중이에요…</p>
+</main>
+
+<script src="js/lexicon.js"></script>
+<script src="js/photos.js"></script>
+<script src="js/data.js"></script>
+<script src="js/score.js"></script>
+<script src="js/cert.js"></script>
+<script>
+(async () => {
+  const main = document.getElementById("main");
+  const c = certDecode(location.hash);
+  if (!c){
+    main.innerHTML = `<div class="err"><p><b>상장 정보를 찾지 못했어요.</b></p><p>부스 화면의 QR을 다시 찍어 주세요.</p></div>`;
+    return;
+  }
+  main.innerHTML = `
+    <label>이름 <small>(선택) 적으면 상장에 들어가요. 어디에도 저장되지 않아요.</small>
+      <input id="name" maxlength="12" placeholder="예) 김부산" autocomplete="off"></label>
+    <div class="cert"><img id="img" alt="션이와 함께! 부산을 말하다 상장"></div>
+    <p class="hint">📱 상장 그림을 <b>길게 누르면</b> 사진에 저장할 수 있어요</p>
+    <div class="btns">
+      <button id="save">📥 이미지 저장</button>
+      <button id="share" class="ghost" hidden>공유하기</button>
+    </div>
+    <p class="foot"><a href="./">나도 도전해 보기 →</a></p>`;
+  const img = document.getElementById("img"), nameEl = document.getElementById("name");
+  const canvas = document.createElement("canvas");
+  let blob = null, url = null, job = 0;
+  async function paint(){
+    const my = ++job;
+    await drawCert(canvas, c, {name: nameEl.value});
+    if (my !== job) return;
+    blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    img.src = url;
+  }
+  let t; nameEl.addEventListener("input", () => { clearTimeout(t); t = setTimeout(paint, 250); });
+  const fname = () => `션이상장_${c.date || "2026"}.png`;
+  document.getElementById("save").addEventListener("click", async () => {
+    if (!blob) return;
+    const file = new File([blob], fname(), {type: "image/png"});
+    // 아이폰은 공유 시트의 '이미지 저장'이 가장 확실해요
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({files: [file]})){
+      try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = url; a.download = fname();
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  const sh = document.getElementById("share");
+  if (navigator.canShare && navigator.canShare({files: [new File([""], "x.png", {type: "image/png"})]})){
+    sh.hidden = false;
+    sh.addEventListener("click", async () => {
+      if (!blob) return;
+      try { await navigator.share({files: [new File([blob], fname(), {type: "image/png"})], title: "션이와 함께! 부산을 말하다"}); } catch (e) {}
+    });
+  }
+  await paint();
+})();
+</script>
+</body>
+</html>

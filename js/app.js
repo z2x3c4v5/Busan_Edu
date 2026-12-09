@@ -267,20 +267,46 @@ function resultCard(r){
   </div>`;
 }
 
+/* 결과 = 상장. 상장 내용은 QR 주소에 담겨서 휴대폰에서 그대로 다시 그려져요 */
+function certOf(){
+  const list = pickedSentences(), d = new Date();
+  return {
+    topic: S.topic, level: S.level,
+    items: list.map(s => { const r = S.results[s.id]; return {i: +s.id.split("-").pop(), score: r ? r.best : -1, stars: r ? r.stars : 0}; }),
+    date: `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`,
+    no: todayCount() || 1,
+    complete: list.length > 0 && list.every(s => S.results[s.id])
+  };
+}
+function certURL(c){ return new URL("cert.html#" + certEncode(c), location.href).href; }
+function qrSVG(text){
+  try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({cellSize: 6, margin: 2, scalable: true, alt: "상장 저장 QR 코드"}); }
+  catch (e) { return ""; }
+}
+
 function viewResult(){
-  const list = pickedSentences();
-  const done = list.filter(s => S.results[s.id]);
-  const avg = done.length ? Math.round(done.reduce((a, s) => a + S.results[s.id].best, 0) / list.length) : 0;
-  const stars = done.length ? starsFor(avg) : 0;
+  const list = pickedSentences(), c = certOf();
+  const avg = certAverage(c);
+  const stars = list.some(s => S.results[s.id]) ? starsFor(avg) : 0;
   const canMore = allSentences().some(s => !S.picked.includes(s.id));
   return `
-  ${crumbs()}
-  <section class="final in">
-    <div class="big-stamp" style="--tc:${topic().color}"><div><span class="t1">${esc(topic().en.toUpperCase())} · ${esc(LEVELS[S.level].en.toUpperCase())}</span><span class="t2">${done.length === list.length ? "CLEAR" : "GOOD TRY"}</span><span class="t3">BUSAN · ${new Date().getFullYear()}</span></div></div>
-    <img class="seon-bob" src="${IMG.please}" alt="기뻐하는 션이">
-    <div class="avg"><small>평균 정확도</small><b id="avgNum" data-score="${avg}">${reduceMotion ? avg : 0}%</b>${starHTML(stars, true)}</div>
-    <p class="ko">${stars >= 2 ? "Wonderful! 부산을 영어로 멋지게 소개했어요!" : "Good job! 끝까지 말한 것만으로도 최고예요!"}<br><small>선생님께 이 화면을 보여 주고 스탬프를 받으세요 🎫</small></p>
+  <section class="mission in" style="--tc:${topic().color}">
+    <div class="cert-wrap" id="certWrap"><canvas id="certCanvas" class="cert-canvas" width="1080" height="1500" aria-label="상장"></canvas><i class="cert-shine"></i></div>
+    <aside class="mission-side">
+      <div class="mc-title"><small>${c.complete ? "MISSION COMPLETE" : "GREAT CHALLENGE"}</small><b>${c.complete ? "미션 완료! 🎉" : "도전 완료! 👏"}</b>
+        <span>${esc(topic().label)} · ${esc(LEVELS[S.level].label)} · ${list.length}문장</span></div>
+      <div class="avg"><small>평균 정확도</small><b id="avgNum" data-score="${avg}">${reduceMotion ? avg : 0}%</b>${starHTML(stars, true)}</div>
+      <div class="qr-card">
+        <div class="qr">${qrSVG(certURL(c))}</div>
+        <div class="qr-text"><b>📱 QR을 찍어 보세요!</b><span>휴대폰 카메라로 찍으면 <b>상장 이미지</b>를 바로 저장할 수 있어요. 이름도 넣을 수 있어요.</span></div>
+      </div>
+      <div class="side-btns">
+        ${canMore ? `<button class="btn ghost" data-act="more">➕ 한 문장 더</button>` : `<button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>`}
+        <button class="btn" data-act="restart">처음으로 (다음 친구)</button>
+      </div>
+    </aside>
   </section>
+  <h3 class="sub-title in">문장별 결과 <small>단어를 누르면 들려줘요</small></h3>
   <section class="rlist">${list.map((s, i) => {
     const r = S.results[s.id];
     return `<div class="ritem in" style="--d:${i + 2}">
@@ -288,11 +314,25 @@ function viewResult(){
       <div class="en">${r ? resultWords(r.last.words) : deco(s.en)}</div>
       <span class="sc">${r ? `${r.best}%` : "—"}</span>${r ? starHTML(r.stars) : `<button class="btn ghost sm" data-act="jump" data-v="${i}">도전</button>`}
     </div>`;
-  }).join("")}</section>
-  <div class="nav">
-    ${canMore ? `<button class="btn ghost" data-act="more">➕ 한 문장 더</button>` : `<button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>`}
-    <button class="btn" data-act="restart">처음으로 (다음 친구)</button>
-  </div>`;
+  }).join("")}</section>`;
+}
+
+/* 상장이 나타나고 → 도장이 쾅! */
+let certJob = 0;
+async function paintCert(){
+  const cv = document.getElementById("certCanvas"), wrap = document.getElementById("certWrap");
+  if (!cv) return;
+  const my = ++certJob, c = certOf();
+  await drawCert(cv, c, {stamp: reduceMotion});
+  if (my !== certJob) return;
+  wrap.classList.add("show");
+  if (reduceMotion){ wrap.classList.add("stamped"); return; }
+  setTimeout(async () => {
+    if (my !== certJob || !document.body.contains(cv)) return;
+    await drawCert(cv, c, {stamp: true});
+    wrap.classList.add("stamped");
+    SFX.play("boom"); burst(wrap); confetti();
+  }, 1300);
 }
 
 function envNotice(){
@@ -326,8 +366,9 @@ function afterRender(){
     justScored = false;
   }
   if (S.view === "result"){
+    paintCert();
     const el = document.getElementById("avgNum");
-    if (el){ const v = +el.dataset.score; countUp(v, x => el.textContent = x + "%"); SFX.play("rise"); setTimeout(() => SFX.play(v >= 70 ? "win" : "fanfare"), 700); if (v >= 70) setTimeout(confetti, 500); }
+    if (el){ const v = +el.dataset.score; countUp(v, x => el.textContent = x + "%"); SFX.play("rise"); }
   }
 }
 const ORDER = ["home", "level", "pick", "practice", "result"];
