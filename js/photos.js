@@ -18,4 +18,5 @@ const PHOTOS = {
   biff: {src: "images/photos/biff.jpg", ko: "부산국제영화제 · 영화의전당", author: "399scout", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Busan_Cinema_Center_BIFF_2023.jpg"},
   nakgopsae: {src: "images/photos/nakgopsae.jpg", ko: "낙곱새 · 낙지전골", author: "대경라이프", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Nakji-jeongol_1.jpg"},
   seafest: {src: "images/photos/seafest.jpg", ko: "부산바다축제", author: "Busan Metropolitan City", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Busan_Sea_Festival.jpg"},
+  marinecity: {src: "images/photos/marinecity.jpg", ko: "해운대 마린시티 야경", author: "Jeena Paradies", license: "CC BY 2.0", page: "https://commons.wikimedia.org/wiki/File:Marine_City_Night_2022_01.jpg"},
 };

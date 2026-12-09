@@ -21,3 +21,4 @@
 | `images/photos/biff.jpg` | 부산국제영화제 · 영화의전당 | 399scout | CC BY-SA 4.0 | [Busan Cinema Center BIFF 2023.jpg](https://commons.wikimedia.org/wiki/File:Busan_Cinema_Center_BIFF_2023.jpg) |
 | `images/photos/nakgopsae.jpg` | 낙곱새 · 낙지전골 | 대경라이프 | CC BY-SA 4.0 | [Nakji-jeongol 1.jpg](https://commons.wikimedia.org/wiki/File:Nakji-jeongol_1.jpg) |
 | `images/photos/seafest.jpg` | 부산바다축제 | Busan Metropolitan City | CC BY-SA 4.0 | [Busan Sea Festival.jpg](https://commons.wikimedia.org/wiki/File:Busan_Sea_Festival.jpg) |
+| `images/photos/marinecity.jpg` | 해운대 마린시티 야경 | Jeena Paradies | CC BY 2.0 | [Marine City Night 2022 01.jpg](https://commons.wikimedia.org/wiki/File:Marine_City_Night_2022_01.jpg) |
