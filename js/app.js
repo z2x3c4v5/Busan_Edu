@@ -12,6 +12,10 @@ let micState = "idle";     // idle | listening
 let lastAudio = null;      // 방금 녹음한 내 목소리
 let justScored = false;    // 방금 채점됨 → 점수 애니메이션
 let cueing = false;        // "이제 네 차례!" 안내 중
+const MAX_TRIES = 3;       // 한 문장에 말하기 기회
+const PASS_SCORE = 90;     // 이 점수 이상이면 바로 다음 문장으로
+const AUTO_NEXT_MS = 3000;
+let autoNextT = null;      // 자동으로 다음 문장 넘어가기 타이머
 
 /* 오늘 도전한 사람 수 (이 기기 안에서만 세요. 이름·녹음은 저장하지 않아요) */
 const todayKey = () => "seon-count-" + new Date().toISOString().slice(0, 10);
@@ -86,9 +90,20 @@ function crumbs(){
 }
 
 /* ---------- 화면 ---------- */
+const GREET_EN = "Hi! I'm Seon from Busan. Let's speak English and share Busan with the world!";
+/* 처음 화면이 열리면 션이가 먼저 영어로 인사해요 (브라우저는 화면을 한 번 눌러야 소리를 내 줘서, 누른 직후에 불러요) */
+function greet(delay = 350){
+  clearTimeout(greet.t);
+  greet.t = setTimeout(() => {
+    if (S.view !== "home" || attractOn) return;
+    const b = app.querySelector(".seon-row .say");
+    app.querySelector(".seon-row")?.classList.add("greeting");
+    speak(GREET_EN, b, false, () => app.querySelector(".seon-row")?.classList.remove("greeting"));
+  }, delay);
+}
 function viewHome(){
   return `
-  ${seon(IMG.hello, "Hi! I'm Seon from Busan. Let's speak English and share Busan with the world!",
+  ${seon(IMG.hello, GREET_EN,
     "안녕! 나는 부산 친구 션이야. 영어로 부산을 소개하고, 내 발음을 AI에게 들려줘 보자!",
     `<span class="eyebrow">Speaking Challenge</span>`)}
   <h2 class="sec-title in">어떤 주제로 말해 볼까요?</h2>
@@ -102,9 +117,12 @@ function viewHome(){
       <small>${T.blurb}</small></span>
     </button>`;
   }).join("")}</section>
+  ${diceBtn("spin", "랜덤으로 할래요!", "뭐가 나올지 몰라요")}
   <p class="fineprint in">🎤 목소리는 말한 내용을 알아듣는 데만 쓰이고 저장되지 않아요.${todayCount() ? ` · 오늘 이 기기에서 <b>${todayCount()}명</b>이 도전했어요!` : ""}</p>
   ${envNotice()}`;
 }
+
+const diceBtn = (act, title, sub) => `<div class="dice-row in" style="--d:3"><button class="dice-btn" data-act="${act}" id="spinBtn"><span class="dice">🎲</span><span><b>${title}</b><small>${sub}</small></span></button></div>`;
 
 function viewLevel(){
   const T = topic();
@@ -124,6 +142,7 @@ function viewLevel(){
       </span>
     </button>`;
   }).join("")}</section>
+  ${diceBtn("spin-level", "난이도도 랜덤으로!", "션이가 골라 줄게요")}
   <div class="nav"><button class="btn ghost" data-act="go" data-v="home">← 주제 다시 고르기</button></div>`;
 }
 
@@ -132,13 +151,10 @@ function viewPick(){
   if (!S.focus || !list.some(s => s.id === S.focus)) S.focus = list[0].id;
   const f = list.find(s => s.id === S.focus);
   return `
-  ${seon(topic().img, `Pick up to ${MAX_PICK} sentences!`, `말하고 싶은 문장을 ${MAX_PICK}개까지 골라요. 바로 해 보고 싶으면 ⚡을 누르세요!`, "", true)}
+  ${seon(topic().img, `Pick up to ${MAX_PICK} sentences!`, `말하고 싶은 문장을 ${MAX_PICK}개까지 골라요. 고민되면 🎲 랜덤!`, "", true)}
   <div class="pickbar in">
     <span class="count" id="count">${countHTML()}</span>
-    <button class="btn sm quick" data-act="quick">⚡ 1문장 바로 시작</button>
-    <button class="btn ghost sm" data-act="random">🎲 랜덤 ${MAX_PICK}개</button>
-    <button class="btn ghost sm" data-act="clear" id="clearBtn" ${S.picked.length ? "" : "hidden"}>선택 지우기</button>
-    <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 ${S.slow ? "켜짐" : "꺼짐"}</button>
+    <button class="dice-btn sm" data-act="random" id="spinBtn"><span class="dice">🎲</span><b>랜덤으로 ${MAX_PICK}문장!</b></button>
   </div>
   <div class="pick-grid">
     <section class="plist">${list.map((s, i) => {
@@ -191,7 +207,7 @@ function viewPractice(){
         <p class="ko">${esc(s.ko)}</p>
         ${tips ? `<div class="tips"><small>발음 힌트</small>${tips}</div>` : ""}
         <div class="listen-row">
-          <button class="btn go" data-act="listen-go" ${micState !== "idle" ? "disabled" : ""}>${SPK}<span>듣고 따라 말하기</span></button>
+          <button class="btn go" data-act="listen-go" ${micState !== "idle" || outOfTries(s) ? "disabled" : ""}>${SPK}<span>듣고 따라 말하기</span></button>
           <button class="btn ghost sm" data-act="say" data-text="${esc(s.en)}">듣기만</button>
           <button class="slowtgl ${S.slow ? "on" : ""}" data-act="slow">🐢 천천히 ${S.slow ? "켜짐" : "꺼짐"}</button>
         </div>
@@ -200,12 +216,13 @@ function viewPractice(){
     <div class="stage-act">
       <div class="mic-area ${cueing ? "cue" : micState}">
         <img class="seon-mic ${micState === "listening" ? "listening" : ""}" src="${r && r.stars >= 2 && micState === "idle" ? IMG.please : IMG.study}" alt="">
-        <button class="mic" data-act="mic" ${hasSTT ? "" : "disabled"} aria-label="${micState === "listening" ? "녹음 멈추기" : "녹음 시작"}">
+        <button class="mic" data-act="mic" ${hasSTT && !outOfTries(s) ? "" : "disabled"} aria-label="${micState === "listening" ? "녹음 멈추기" : "녹음 시작"}">
           <span class="wave w1"></span><span class="wave w2"></span><span class="wave w3"></span>
           <span class="ring" id="lvl"></span>${MIC}
         </button>
         <div class="mic-text">
           <div class="mic-label" id="micLabel">${micLabel()}</div>
+          ${triesHTML(s)}
           <div class="live" id="live"></div>
           <div class="keyhint">스페이스바: 녹음 시작/멈춤</div>
         </div>
@@ -220,6 +237,20 @@ function viewPractice(){
   ${envNotice()}`;
 }
 
+const triesOf = s => (S.results[s.id] ? S.results[s.id].tries : 0);
+const outOfTries = s => triesOf(s) >= MAX_TRIES;
+function triesHTML(s){
+  const left = MAX_TRIES - triesOf(s);
+  return `<span class="tries" aria-label="남은 기회 ${left}번">${[...Array(MAX_TRIES)].map((_, i) => `<i class="${i < left ? "on" : ""}">🎤</i>`).join("")}<small>남은 기회 ${left}번</small></span>`;
+}
+function clearAutoNext(){ clearTimeout(autoNextT); autoNextT = null; }
+function nextOrFinish(){
+  clearAutoNext();
+  if (S.view !== "practice") return;
+  if (S.idx < S.picked.length - 1){ cancelMic(); SFX.play("whoosh"); S.judge = false; S.idx++; render(true); window.scrollTo(0, 0); }
+  else go("result");
+}
+
 /* 선생님 판정: 인식이 안 될 때 선생님이 직접 별을 줘요 */
 function judgeHTML(){
   return `<div class="judge ${S.judge ? "open" : ""}">
@@ -232,7 +263,10 @@ function micLabel(){
   if (!hasSTT) return "이 브라우저는 음성 인식을 지원하지 않아요";
   if (cueing) return "이제 네 차례! 🎤";
   if (micState === "listening") return "듣고 있어요… 다 말하면 버튼을 눌러요";
-  return S.results[pickedSentences()[S.idx].id] ? "한 번 더 해 볼까요?" : "버튼을 누르고 말해 보세요";
+  const s = pickedSentences()[S.idx], r = S.results[s.id];
+  if (outOfTries(s)) return "기회 3번을 다 썼어요!";
+  if (r && r.last.score >= PASS_SCORE) return "통과! 한 번 더 해도 좋아요";
+  return r ? "한 번 더 해 볼까요?" : "버튼을 누르고 말해 보세요";
 }
 
 function resultWords(words){
@@ -244,10 +278,13 @@ function resultCard(r){
   const x = r.last;
   const msg = x.stars === 3 ? ["Excellent!", "완벽해요! AI가 다 알아들었어요!"]
             : x.stars === 2 ? ["Great job!", "아주 잘했어요! 주황색 단어를 눌러 들어 보세요."]
-            : ["Good try!", "끝까지 말한 것 최고! 단어를 눌러 들어 보고 한 번 더 해 볼까요?"];
+            : ["Good try!", r.tries >= MAX_TRIES ? "끝까지 도전한 것 최고! 단어를 눌러 들어 보세요." : "끝까지 말한 것 최고! 단어를 눌러 들어 보고 한 번 더 해 볼까요?"];
   const p0 = justScored && !reduceMotion ? 0 : x.score;
   const list = pickedSentences(), last = S.idx === list.length - 1;
+  const auto = justScored && (x.score >= PASS_SCORE || r.tries >= MAX_TRIES);
+  const autoMsg = x.score >= PASS_SCORE ? `🎉 ${PASS_SCORE}점 이상 통과!` : "기회 3번을 다 썼어요";
   return `<div class="rcard s${x.stars} ${justScored ? "fresh" : ""}">
+    ${auto ? `<div class="autonext" style="--ms:${AUTO_NEXT_MS}ms"><b>${autoMsg}</b> ${last ? "결과 화면" : "다음 문장"}으로 넘어가요… <i></i></div>` : ""}
     <div class="score" id="scoreRing" data-score="${x.score}" style="--p:${p0}"><span><b id="scoreNum">${p0}</b><small>%</small></span></div>
     <div class="rbody">
       ${starHTML(x.stars, justScored)}
@@ -263,32 +300,70 @@ function resultCard(r){
   </div>`;
 }
 
+/* 결과 = 상장. 상장 내용은 QR 주소에 담겨서 휴대폰에서 그대로 다시 그려져요 */
+function certOf(){
+  const list = pickedSentences(), d = new Date();
+  return {
+    topic: S.topic, level: S.level,
+    items: list.map(s => { const r = S.results[s.id]; return {i: +s.id.split("-").pop(), score: r ? r.best : -1, stars: r ? r.stars : 0}; }),
+    date: `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`,
+    no: todayCount() || 1,
+    complete: list.length > 0 && list.every(s => S.results[s.id])
+  };
+}
+function certURL(c){ return new URL("cert.html#" + certEncode(c), location.href).href; }
+function qrSVG(text){
+  try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({cellSize: 6, margin: 2, scalable: true, alt: "상장 저장 QR 코드"}); }
+  catch (e) { return ""; }
+}
+
 function viewResult(){
-  const list = pickedSentences();
-  const done = list.filter(s => S.results[s.id]);
-  const avg = done.length ? Math.round(done.reduce((a, s) => a + S.results[s.id].best, 0) / list.length) : 0;
-  const stars = done.length ? starsFor(avg) : 0;
+  const list = pickedSentences(), c = certOf();
   const canMore = allSentences().some(s => !S.picked.includes(s.id));
   return `
-  ${crumbs()}
-  <section class="final in">
-    <div class="big-stamp" style="--tc:${topic().color}"><div><span class="t1">${esc(topic().en.toUpperCase())} · ${esc(LEVELS[S.level].en.toUpperCase())}</span><span class="t2">${done.length === list.length ? "CLEAR" : "GOOD TRY"}</span><span class="t3">BUSAN · ${new Date().getFullYear()}</span></div></div>
-    <img class="seon-bob" src="${IMG.please}" alt="기뻐하는 션이">
-    <div class="avg"><small>평균 정확도</small><b id="avgNum" data-score="${avg}">${reduceMotion ? avg : 0}%</b>${starHTML(stars, true)}</div>
-    <p class="ko">${stars >= 2 ? "Wonderful! 부산을 영어로 멋지게 소개했어요!" : "Good job! 끝까지 말한 것만으로도 최고예요!"}<br><small>선생님께 이 화면을 보여 주고 스탬프를 받으세요 🎫</small></p>
+  <section class="mission in" style="--tc:${topic().color}">
+    <div class="cert-wrap" id="certWrap"><canvas id="certCanvas" class="cert-canvas" width="1080" height="1500" aria-label="상장"></canvas><i class="cert-shine"></i></div>
+    <aside class="mission-side">
+      <div class="mc-title"><small>${c.complete ? "MISSION CLEAR" : "NICE CHALLENGE"}</small><b>${c.complete ? "미션 클리어! 🎉" : "도전 완료! 👏"}</b>
+        <span>${esc(topic().label)} · ${esc(LEVELS[S.level].label)} · ${list.length}문장</span></div>
+      <div class="clear-chips">${list.map((x, i) => `<span class="chip ${S.results[x.id] ? "ok" : ""}" style="--i:${i}">${S.results[x.id] ? "✓" : "·"} 미션 ${i + 1}</span>`).join("")}</div>
+      <div class="qr-card">
+        <div class="qr">${qrSVG(certURL(c))}</div>
+        <div class="qr-text"><b>📱 QR을 찍어 보세요!</b><span>휴대폰 카메라로 찍으면 <b>상장 이미지</b>를 바로 저장할 수 있어요. 이름도 넣을 수 있어요.</span></div>
+      </div>
+      <div class="side-btns">
+        ${canMore ? `<button class="btn ghost" data-act="more">➕ 한 문장 더</button>` : `<button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>`}
+        <button class="btn" data-act="restart">처음으로 (다음 친구)</button>
+      </div>
+    </aside>
   </section>
+  <h3 class="sub-title in">문장별 결과 <small>단어를 누르면 들려줘요</small></h3>
   <section class="rlist">${list.map((s, i) => {
     const r = S.results[s.id];
     return `<div class="ritem in" style="--d:${i + 2}">
       <span class="rthumb">${photoImg(s.photo)}</span>
       <div class="en">${r ? resultWords(r.last.words) : deco(s.en)}</div>
-      <span class="sc">${r ? `${r.best}%` : "—"}</span>${r ? starHTML(r.stars) : `<button class="btn ghost sm" data-act="jump" data-v="${i}">도전</button>`}
+      ${r ? `<span class="rclear">✓ CLEAR</span>` : `<button class="btn ghost sm" data-act="jump" data-v="${i}">도전</button>`}
     </div>`;
-  }).join("")}</section>
-  <div class="nav">
-    ${canMore ? `<button class="btn ghost" data-act="more">➕ 한 문장 더</button>` : `<button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>`}
-    <button class="btn" data-act="restart">처음으로 (다음 친구)</button>
-  </div>`;
+  }).join("")}</section>`;
+}
+
+/* 상장이 나타나고 → 도장이 쾅! */
+let certJob = 0;
+async function paintCert(){
+  const cv = document.getElementById("certCanvas"), wrap = document.getElementById("certWrap");
+  if (!cv) return;
+  const my = ++certJob, c = certOf();
+  await drawCert(cv, c, {stamp: reduceMotion});
+  if (my !== certJob) return;
+  wrap.classList.add("show");
+  if (reduceMotion){ wrap.classList.add("stamped"); return; }
+  setTimeout(async () => {
+    if (my !== certJob || !document.body.contains(cv)) return;
+    await drawCert(cv, c, {stamp: true});
+    wrap.classList.add("stamped");
+    SFX.play("boom"); burst(wrap); confetti();
+  }, 1300);
 }
 
 function envNotice(){
@@ -313,19 +388,33 @@ function render(animate = false){
   afterRender();
 }
 function afterRender(){
+  /* 주제를 고르면 션이가 그 주제 말풍선(Let's ...)을 바로 영어로 말해요 */
+  if (S.view === "level"){
+    const T = topic();
+    clearTimeout(greet.t);
+    greet.t = setTimeout(() => {
+      if (S.view !== "level" || topic() !== T) return;
+      const row = app.querySelector(".seon-row"), b = row?.querySelector(".say");
+      row?.classList.add("greeting");
+      speak(T.bubble[0], b, false, () => row?.classList.remove("greeting"));
+    }, reduceMotion ? 100 : 450);
+  }
   if (S.view === "practice" && justScored){
     const ring = document.getElementById("scoreRing"), num = document.getElementById("scoreNum");
     if (ring) countUp(+ring.dataset.score, v => { num.textContent = v; ring.style.setProperty("--p", v); });
     const r = S.results[pickedSentences()[S.idx].id];
-    if (r && r.last.stars === 3) confetti();
+    if (r){ SFX.play("rise"); for (let i = 0; i < r.last.stars; i++) setTimeout(() => SFX.play("star", i), 500 + i * 180); }
+    if (r && r.last.stars === 3){ confetti(); setTimeout(() => SFX.play("fanfare"), 1100); }
     justScored = false;
   }
   if (S.view === "result"){
+    paintCert();
     const el = document.getElementById("avgNum");
-    if (el){ const v = +el.dataset.score; countUp(v, x => el.textContent = x + "%"); if (v >= 70) setTimeout(confetti, 500); }
+    if (el){ const v = +el.dataset.score; countUp(v, x => el.textContent = x + "%"); SFX.play("rise"); }
   }
 }
-function go(view){ cancelMic(); S.view = view; render(true); window.scrollTo({top: 0, behavior: reduceMotion ? "auto" : "smooth"}); }
+const ORDER = ["home", "level", "pick", "practice", "result"];
+function go(view){ cancelMic(); SFX.play(ORDER.indexOf(view) < ORDER.indexOf(S.view) ? "back" : "whoosh"); S.view = view; render(true); window.scrollTo({top: 0, behavior: reduceMotion ? "auto" : "smooth"}); }
 
 function countUp(target, set){
   if (reduceMotion){ set(target); return; }
@@ -352,6 +441,98 @@ function confetti(){
   setTimeout(() => box.remove(), 3500);
 }
 
+/* ---------- 랜덤 주제 룰렛 ---------- */
+let spinning = false;
+SFX.setBlocker(() => micState === "listening");
+function burst(el){
+  if (reduceMotion) return;
+  const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const box = document.createElement("div"); box.className = "burst";
+  const colors = ["#e1252f", "#f4c430", "#2f6fd1", "#6a4bb0", "#1f8a4c", "#d9532b"];
+  const emo = ["🎉", "✨", "⭐", "🎊", "💥"];
+  for (let i = 0; i < 46; i++){
+    const p = document.createElement("i"), a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+    if (i % 5 === 0){ p.textContent = emo[i / 5 % emo.length]; p.className = "e"; } else p.style.background = colors[i % colors.length];
+    p.style.cssText += `;left:${cx}px;top:${cy}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--r:${Math.random() * 720 - 360}deg;--t:${.8 + Math.random() * .6}s`;
+    box.appendChild(p);
+  }
+  const ring = document.createElement("b"); ring.className = "ring"; ring.style.cssText = `left:${cx}px;top:${cy}px`; box.appendChild(ring);
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1700);
+}
+/* 카드 사이를 점점 느려지며 돌다가 하나에 멈춰요 */
+function roulette(items, win, rounds, onHop, done){
+  if (reduceMotion){ done(); return; }
+  const steps = items.length * rounds + win + 1;
+  let i = 0;
+  const hop = () => {
+    items.forEach(c => c.classList.remove("hot"));
+    items[i % items.length].classList.add("hot");
+    SFX.play("tick", i); onHop && onHop(items[i % items.length]);
+    i++;
+    if (i >= steps){ setTimeout(done, 220); return; }
+    const k = i / steps;
+    setTimeout(hop, 65 + 360 * k * k * k);
+  };
+  hop();
+}
+const keepInView = el => { const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight) el.scrollIntoView({block: "center", behavior: reduceMotion ? "auto" : "smooth"}); };
+
+/* 주제·난이도: 하나 뽑고 펑! 그리고 다음 화면으로 */
+function spinOne(btn, cardSel, labelOf, apply){
+  if (spinning) return;
+  const cards = [...app.querySelectorAll(cardSel)]; if (!cards.length) return;
+  spinning = true; btn.disabled = true; btn.classList.add("rolling"); stopSpeak();
+  const view = S.view, win = Math.floor(Math.random() * cards.length), v = cards[win].dataset.v;
+  roulette(cards, win, 3, null, () => {
+    btn.classList.remove("rolling");
+    cards.forEach(c => c.classList.remove("hot"));
+    cards[win].classList.add("winner");
+    keepInView(cards[win]);
+    cards[0].parentElement.classList.add("decided");
+    SFX.play("boom"); burst(cards[win]); confetti();
+    btn.innerHTML = `<span class="dice">🎉</span><span><b>${labelOf(v)} 당첨!</b><small>잠시 후 시작해요</small></span>`;
+    btn.classList.add("won");
+    setTimeout(() => { spinning = false; if (S.view === view) apply(v); }, reduceMotion ? 600 : 1800);
+  });
+}
+const spinTopic = btn => spinOne(btn, ".tcard", v => TOPICS[v].label, v => { S.topic = v; S.level = null; S.picked = []; S.results = {}; S.focus = null; go("level"); });
+const spinLevel = btn => spinOne(btn, ".lcard", v => LEVELS[v].label, v => { S.level = v; S.picked = []; S.results = {}; S.focus = null; go("pick"); });
+
+/* 문장: 룰렛을 3번 돌려서 한 문장씩 콕콕 골라요 */
+function spinSentences(btn){
+  if (spinning) return;
+  const all = [...app.querySelectorAll(".pitem")]; if (!all.length) return;
+  spinning = true; btn.disabled = true; btn.classList.add("rolling"); stopSpeak();
+  S.picked = []; refreshPick();
+  if (innerWidth <= 820) app.querySelector(".plist").scrollIntoView({block: "start", behavior: reduceMotion ? "auto" : "smooth"});
+  const order = all.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, Math.min(MAX_PICK, all.length));
+  const round = n => {
+    if (S.view !== "pick"){ spinning = false; return; }
+    if (n >= order.length){
+      btn.classList.remove("rolling"); btn.disabled = false; spinning = false;
+      all.forEach(c => c.classList.remove("hot"));
+      SFX.play("fanfare"); confetti();
+      const st = app.querySelector(".start-wide:not([hidden])") || app.querySelector(".start-narrow");
+      app.querySelectorAll('[data-act="start"]').forEach(b => { b.classList.remove("ready"); void b.offsetWidth; b.classList.add("ready"); });
+      if (st && st.offsetParent){ burst(st); keepInView(st); }
+      toast(`🎲 ${order.length}문장 골랐어요! 시작을 눌러요`);
+      return;
+    }
+    // 이미 뽑힌 문장은 건너뛰고 남은 문장들 사이에서 돌아요
+    const left = all.filter((_, i) => !order.slice(0, n).includes(i));
+    const target = all[order[n]], win = left.indexOf(target);
+    roulette(left, win, n === 0 ? 2 : 1, null, () => {
+      target.classList.remove("hot");
+      S.picked.push(target.dataset.id); setFocus(target.dataset.id); refreshPick();
+      target.classList.remove("lucky"); void target.offsetWidth; target.classList.add("lucky");
+      SFX.play("select", n); burst(target);
+      setTimeout(() => round(n + 1), reduceMotion ? 50 : 420);
+    });
+  };
+  round(0);
+}
+
 function toast(msg){
   const t = document.createElement("div");
   t.className = "toast"; t.textContent = msg;
@@ -370,7 +551,6 @@ function refreshPick(){
     c.setAttribute("aria-pressed", pos >= 0);
   });
   document.getElementById("count").innerHTML = countHTML();
-  document.getElementById("clearBtn").hidden = !S.picked.length;
   app.querySelectorAll('[data-act="start"]').forEach(b => { b.disabled = !S.picked.length; b.textContent = startLabel(); });
 }
 function setFocus(id){
@@ -383,6 +563,7 @@ function setFocus(id){
 
 /* ---------- 녹음 & 채점 ---------- */
 function cancelMic(){
+  clearAutoNext();
   if (mic){ const m = mic; mic = null; m.stop(); }
   micState = "idle"; cueing = false;
 }
@@ -430,6 +611,8 @@ function saveResult(s, x, audio){
   countChallenger();
   justScored = true;
   render();
+  clearAutoNext();
+  if (x.score >= PASS_SCORE || S.results[s.id].tries >= MAX_TRIES) autoNextT = setTimeout(nextOrFinish, AUTO_NEXT_MS);
 }
 
 /* 듣기가 끝나면 "이제 네 차례!" 하고 바로 녹음을 시작해요 */
@@ -437,13 +620,15 @@ function listenThenSpeak(btn){
   const s = pickedSentences()[S.idx], id = s.id;
   speak(s.en, btn, S.slow, () => {
     if (S.view !== "practice" || micState !== "idle" || pickedSentences()[S.idx]?.id !== id) return;
-    cueing = true; render();
+    cueing = true; render(); SFX.play("cue");
     setTimeout(() => { if (cueing && S.view === "practice") startMic(); }, 700);
   });
 }
 
 function toggleMic(){
   if (S.view !== "practice" || !hasSTT) return;
+  if (micState !== "listening" && outOfTries(pickedSentences()[S.idx])) return;
+  clearAutoNext();
   if (micState === "listening"){ mic && mic.stop(); }
   else if (!cueing) startMic();
 }
@@ -452,45 +637,43 @@ function toggleMic(){
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t || t.disabled) return;
   const act = t.dataset.act, v = t.dataset.v;
+  if (!spinning && ["topic", "level", "start", "more", "finish", "restart", "judge-toggle", "judge", "slow", "myvoice"].includes(act)) SFX.play("pop");
   if (act === "say"){
     if (micState === "listening") return;
+    if (autoNextT && S.view === "practice"){ clearAutoNext(); app.querySelector(".autonext")?.remove(); }
     speak(t.dataset.text, t, S.slow);
     const item = t.closest(".pitem"); if (item){ setFocus(item.dataset.id); refreshPick(); }
   }
-  else if (act === "topic"){ S.topic = v; S.level = null; S.picked = []; S.results = {}; S.focus = null; go("level"); }
-  else if (act === "level"){ S.level = v; S.picked = []; S.results = {}; S.focus = null; go("pick"); }
+  else if (act === "spin"){ spinTopic(t); }
+  else if (act === "spin-level"){ spinLevel(t); }
+  else if (act === "topic"){ if (spinning) return;  S.topic = v; S.level = null; S.picked = []; S.results = {}; S.focus = null; go("level"); }
+  else if (act === "level"){ if (spinning) return; S.level = v; S.picked = []; S.results = {}; S.focus = null; go("pick"); }
   else if (act === "go"){ go(v); }
   else if (act === "pick"){
+    if (spinning) return;
     const i = S.picked.indexOf(v);
     setFocus(v);
-    if (i >= 0) S.picked.splice(i, 1);
+    if (i >= 0){ S.picked.splice(i, 1); SFX.play("deselect"); }
     else if (S.picked.length >= MAX_PICK){
+      SFX.play("nope");
       toast(`문장은 ${MAX_PICK}개까지 고를 수 있어요. 다른 문장을 먼저 빼 주세요.`);
       const c = document.getElementById("count"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake");
       refreshPick(); return;
     }
-    else S.picked.push(v);
+    else { S.picked.push(v); SFX.play("select", S.picked.length - 1); }
     refreshPick();
   }
-  else if (act === "random"){
-    const ids = allSentences().map(s => s.id).sort(() => Math.random() - 0.5);
-    S.picked = ids.slice(0, MAX_PICK); setFocus(S.picked[0]); refreshPick();
-  }
-  else if (act === "clear"){ S.picked = []; refreshPick(); }
+  else if (act === "random"){ spinSentences(t); }
   else if (act === "slow"){
     S.slow = !S.slow; saveSlow();
     app.querySelectorAll(".slowtgl").forEach(b => { b.classList.toggle("on", S.slow); b.textContent = b.textContent.replace(/켜짐|꺼짐/, S.slow ? "켜짐" : "꺼짐"); });
   }
-  else if (act === "start"){ S.idx = 0; S.results = {}; go("practice"); }
-  else if (act === "quick"){
-    const all = allSentences();
-    S.picked = [all[Math.floor(Math.random() * all.length)].id]; S.idx = 0; S.results = {}; go("practice");
-  }
+  else if (act === "start"){ if (spinning) return; S.idx = 0; S.results = {}; go("practice"); }
   else if (act === "more"){
     const rest = allSentences().filter(s => !S.picked.includes(s.id));
     if (rest.length){ S.picked.push(rest[Math.floor(Math.random() * rest.length)].id); S.idx = S.picked.length - 1; go("practice"); }
   }
-  else if (act === "listen-go"){ if (micState === "idle" && !cueing) listenThenSpeak(t); }
+  else if (act === "listen-go"){ if (micState === "idle" && !cueing && !outOfTries(pickedSentences()[S.idx])){ clearAutoNext(); listenThenSpeak(t); } }
   else if (act === "judge-toggle"){ S.judge = !S.judge; t.closest(".judge").classList.toggle("open", S.judge); }
   else if (act === "judge"){
     cancelMic(); cueing = false;
@@ -498,16 +681,22 @@ document.addEventListener("click", e => {
     saveResult(s, {score: [0, 60, 85, 100][n], stars: n, teacher: true, heard: "",
       words: s.en.split(/\s+/).map(w => ({text: w, status: "ok"}))}, false);
   }
-  else if (act === "jump"){ cancelMic(); cueing = false; S.judge = false; S.idx = Math.max(0, Math.min(+v, S.picked.length - 1)); S.view = "practice"; render(true); window.scrollTo(0, 0); }
+  else if (act === "jump"){ cancelMic(); SFX.play(+v < S.idx ? "back" : "whoosh"); cueing = false; S.judge = false; S.idx = Math.max(0, Math.min(+v, S.picked.length - 1)); S.view = "practice"; render(true); window.scrollTo(0, 0); }
   else if (act === "finish"){ go("result"); }
   else if (act === "mic"){ toggleMic(); }
-  else if (act === "myvoice"){ if (lastAudio){ stopSpeak(); new Audio(lastAudio).play(); } }
+  else if (act === "myvoice"){ clearAutoNext(); app.querySelector(".autonext")?.remove(); if (lastAudio){ stopSpeak(); new Audio(lastAudio).play(); } }
   else if (act === "restart"){ resetAll(); }
 });
 document.getElementById("homeBtn").addEventListener("click", () => {
   if (S.view === "home") return;
   if (confirm("처음 화면으로 돌아갈까요? 지금까지 기록은 지워져요.")) resetAll();
 });
+/* 효과음 켜기/끄기 (왼쪽 아래) */
+const sfxBtn = document.getElementById("sfxBtn");
+function paintSfx(){ sfxBtn.textContent = SFX.on ? "🔊" : "🔇"; sfxBtn.setAttribute("aria-label", SFX.on ? "효과음 끄기" : "효과음 켜기"); sfxBtn.classList.toggle("off", !SFX.on); }
+sfxBtn.addEventListener("click", () => { SFX.toggle(); paintSfx(); });
+paintSfx();
+
 /* 마우스를 올리면 그 문장의 사진 미리 보기 */
 app.addEventListener("pointerover", e => {
   if (S.view !== "pick" || e.pointerType !== "mouse") return;
@@ -517,9 +706,10 @@ app.addEventListener("pointerover", e => {
 function resetAll(){
   cancelMic();
   if (lastAudio){ URL.revokeObjectURL(lastAudio); lastAudio = null; }
-  S = freshState();
-  layer.innerHTML = "";
+  S = freshState(); spinning = false;
+  layer.innerHTML = ""; SFX.play("back");
   render(true); window.scrollTo(0, 0);
+  if (!attractOn) greet(500);
 }
 
 /* ---------- 키보드: 선생님용 단축키 ---------- */
@@ -542,8 +732,8 @@ function bump(){
   clearTimeout(idleT);
   idleT = setTimeout(() => {
     if (micState !== "idle" || cueing){ bump(); return; }
-    if (S.view !== "home") resetAll();
     showAttract();
+    if (S.view !== "home") resetAll();
   }, IDLE_MS);
 }
 function showAttract(){
@@ -569,9 +759,11 @@ function showAttract(){
   attractT = setInterval(() => { phs[i].classList.remove("on"); i = (i + 1) % phs.length; phs[i].classList.add("on"); }, 4500);
 }
 function hideAttract(){
+  SFX.play("wake");
   attractOn = false; clearInterval(attractT);
   attract.hidden = true; attract.innerHTML = "";
   bump();
+  greet(450);
 }
 /* 대기 화면을 누른 첫 터치는 화면을 깨우기만 해요 (뒤에 있는 버튼이 눌리지 않게) */
 attract.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); hideAttract(); });
@@ -579,3 +771,5 @@ attract.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropaga
 bump();
 
 render(true);
+/* 맨 처음 켜면 '화면을 눌러 시작' 대기 화면부터 → 누르면 션이가 인사 */
+showAttract();
