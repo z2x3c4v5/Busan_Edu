@@ -101,6 +101,9 @@ const TOPICS = {
   }
 };
 const TOPIC_ORDER = ["place", "food", "festival"];
+/* 기본 미션은 명소·음식. 축제는 상장을 받은 뒤 도전하는 보너스 미션이에요 */
+const MAIN_TOPICS = ["place", "food"];
+const BONUS_TOPIC = "festival";
 
 /* 문장 목록에 id를 붙여서 꺼내기 */
 function sentencesOf(topic, level){
