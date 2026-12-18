@@ -167,7 +167,7 @@ async function drawCert(canvas, c, opt = {}){
   ctx.fillText(c.complete ? "상 장" : "도 전 상", W / 2 + (ctx.letterSpacing !== undefined ? 20 : 0), 262);
   ctx.restore();
   ctx.font = CF.en(30, 900); ctx.fillStyle = gold;
-  ctx.fillText("★  2026 BUSAN SPEAKING CHALLENGE  ★", W / 2, 352);
+  ctx.fillText(c.topic === BONUS_TOPIC ? "★  BONUS MISSION · 2026 BUSAN  ★" : "★  2026 BUSAN SPEAKING CHALLENGE  ★", W / 2, 352);
 
   /* 번호 · 이름 (한 줄) */
   ctx.textAlign = "left"; ctx.font = CF.ko(28); ctx.fillStyle = ink2;

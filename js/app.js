@@ -107,7 +107,7 @@ function viewHome(){
     "안녕! 나는 부산 친구 션이야. 영어로 부산을 소개하고, 내 발음을 AI에게 들려줘 보자!",
     `<span class="eyebrow">Speaking Challenge</span>`)}
   <h2 class="sec-title in">어떤 주제로 말해 볼까요?</h2>
-  <section class="topics">${TOPIC_ORDER.map((k, i) => {
+  <section class="topics">${MAIN_TOPICS.map((k, i) => {
     const T = TOPICS[k];
     return `<button class="tcard in" data-act="topic" data-v="${k}" style="--tc:${T.color};--d:${i}">
       <span class="tphoto">${photoImg(T.cover)}</span>
@@ -118,6 +118,7 @@ function viewHome(){
     </button>`;
   }).join("")}</section>
   ${diceBtn("spin", "랜덤으로 할래요!", "뭐가 나올지 몰라요")}
+  <p class="bonus-teaser in">🎁 상장을 받으면 <b>보너스 미션 · 부산 축제</b>에 도전할 수 있어요!</p>
   <p class="fineprint in">🎤 목소리는 말한 내용을 알아듣는 데만 쓰이고 저장되지 않아요.${todayCount() ? ` · 오늘 이 기기에서 <b>${todayCount()}명</b>이 도전했어요!` : ""}</p>
   ${envNotice()}`;
 }
@@ -128,8 +129,8 @@ function viewLevel(){
   const T = topic();
   return `
   ${crumbs()}
-  ${seon(T.img, T.bubble[0], T.bubble[1])}
-  <h2 class="sec-title in">난이도를 골라 주세요</h2>
+  ${seon(T.img, T.bubble[0], T.bubble[1], S.topic === BONUS_TOPIC ? `<span class="eyebrow">🎁 Bonus Mission</span>` : "")}
+  <h2 class="sec-title in">${S.topic === BONUS_TOPIC ? "보너스 미션! " : ""}난이도를 골라 주세요</h2>
   <section class="levels">${LEVEL_ORDER.map((k, i) => {
     const L = LEVELS[k], ex = T.levels[k][0];
     return `<button class="lcard in" data-act="level" data-v="${k}" style="--d:${i}">
@@ -320,17 +321,20 @@ function qrSVG(text){
 function viewResult(){
   const list = pickedSentences(), c = certOf();
   const canMore = allSentences().some(s => !S.picked.includes(s.id));
+  const bonus = S.topic === BONUS_TOPIC;
   return `
   <section class="mission in" style="--tc:${topic().color}">
     <div class="cert-wrap" id="certWrap"><canvas id="certCanvas" class="cert-canvas" width="1080" height="1500" aria-label="상장"></canvas><i class="cert-shine"></i></div>
     <aside class="mission-side">
-      <div class="mc-title"><small>${c.complete ? "MISSION CLEAR" : "NICE CHALLENGE"}</small><b>${c.complete ? "미션 클리어! 🎉" : "도전 완료! 👏"}</b>
+      <div class="mc-title"><small>${bonus ? "BONUS " : ""}${c.complete ? "MISSION CLEAR" : "NICE CHALLENGE"}</small><b>${bonus ? (c.complete ? "보너스 미션 클리어! 🏅" : "보너스 도전 완료! 👏") : c.complete ? "미션 클리어! 🎉" : "도전 완료! 👏"}</b>
         <span>${esc(topic().label)} · ${esc(LEVELS[S.level].label)} · ${list.length}문장</span></div>
       <div class="clear-chips">${list.map((x, i) => `<span class="chip ${S.results[x.id] ? "ok" : ""}" style="--i:${i}">${S.results[x.id] ? "✓" : "·"} 미션 ${i + 1}</span>`).join("")}</div>
       <div class="qr-card">
         <div class="qr">${qrSVG(certURL(c))}</div>
         <div class="qr-text"><b>📱 QR을 찍어 보세요!</b><span>휴대폰 카메라로 찍으면 <b>상장 이미지</b>를 바로 저장할 수 있어요. 이름도 넣을 수 있어요.</span></div>
       </div>
+      ${bonus ? "" : `<button class="bonus-btn" data-act="bonus" style="--bc:${TOPICS[BONUS_TOPIC].color}">
+        <span class="gift">🎁</span><span><small>BONUS MISSION</small><b>보너스 미션: ${TOPICS[BONUS_TOPIC].label}도 해볼래?</b></span><span class="arr">→</span></button>`}
       <div class="side-btns">
         ${canMore ? `<button class="btn ghost" data-act="more">➕ 한 문장 더</button>` : `<button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>`}
         <button class="btn" data-act="restart">처음으로 (다음 친구)</button>
@@ -645,6 +649,7 @@ document.addEventListener("click", e => {
     const item = t.closest(".pitem"); if (item){ setFocus(item.dataset.id); refreshPick(); }
   }
   else if (act === "spin"){ spinTopic(t); }
+  else if (act === "bonus"){ SFX.play("fanfare"); S.topic = BONUS_TOPIC; S.level = null; S.picked = []; S.results = {}; S.focus = null; S.idx = 0; go("level"); }
   else if (act === "spin-level"){ spinLevel(t); }
   else if (act === "topic"){ if (spinning) return;  S.topic = v; S.level = null; S.picked = []; S.results = {}; S.focus = null; go("level"); }
   else if (act === "level"){ if (spinning) return; S.level = v; S.picked = []; S.results = {}; S.focus = null; go("pick"); }
