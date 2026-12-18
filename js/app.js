@@ -90,7 +90,7 @@ function crumbs(){
 }
 
 /* ---------- 화면 ---------- */
-const GREET_EN = "Hi! I'm Seon from Busan. Let's speak English and share Busan with the world!";
+const GREET_EN = "Hi! I'm Sean from Busan. Let's speak English and share Busan with the world!";
 /* 처음 화면이 열리면 션이가 먼저 영어로 인사해요 (브라우저는 화면을 한 번 눌러야 소리를 내 줘서, 누른 직후에 불러요) */
 function greet(delay = 350){
   clearTimeout(greet.t);
@@ -336,7 +336,7 @@ function viewResult(){
       ${bonus ? "" : `<button class="bonus-btn" data-act="bonus" style="--bc:${TOPICS[BONUS_TOPIC].color}">
         <span class="gift">🎁</span><span><small>BONUS MISSION</small><b>보너스 미션: ${TOPICS[BONUS_TOPIC].label}도 해볼래?</b></span><span class="arr">→</span></button>`}
       <div class="side-btns">
-        ${canMore ? `<button class="btn ghost" data-act="more">➕ 한 문장 더</button>` : `<button class="btn ghost" data-act="go" data-v="pick">다른 문장 도전</button>`}
+        ${canMore ? `<button class="btn ghost" data-act="more">🎲 랜덤으로 한 문장 더</button>` : ""}
         <button class="btn" data-act="restart">처음으로 (다음 친구)</button>
       </div>
     </aside>
@@ -676,7 +676,12 @@ document.addEventListener("click", e => {
   else if (act === "start"){ if (spinning) return; S.idx = 0; S.results = {}; go("practice"); }
   else if (act === "more"){
     const rest = allSentences().filter(s => !S.picked.includes(s.id));
-    if (rest.length){ S.picked.push(rest[Math.floor(Math.random() * rest.length)].id); S.idx = S.picked.length - 1; go("practice"); }
+    // 같은 주제·같은 난이도에서 아직 안 한 문장 중 하나를 랜덤으로
+    if (rest.length && !t.disabled){
+      t.disabled = true; SFX.play("boom"); burst(t);
+      S.picked.push(rest[Math.floor(Math.random() * rest.length)].id); S.idx = S.picked.length - 1;
+      setTimeout(() => { go("practice"); toast("🎲 랜덤 문장 도전!"); }, reduceMotion ? 0 : 350);
+    }
   }
   else if (act === "listen-go"){ if (micState === "idle" && !cueing && !outOfTries(pickedSentences()[S.idx])){ clearAutoNext(); listenThenSpeak(t); } }
   else if (act === "judge-toggle"){ S.judge = !S.judge; t.closest(".judge").classList.toggle("open", S.judge); }
